@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import sequelize from "../src/config/db.js";
 import Payment from "../models/Payment.js";
 import Booking from "../models/Booking.js";
@@ -127,7 +128,10 @@ export const initiatePayment = async (req, res) => {
         message: "This booking has no payable amount. Please contact support.",
       });
     }
-    const orderId = `ORD_${Date.now()}_${booking_id}`;
+    // CCAvenue accepts at most 30 alphanumeric characters in order_id, so the
+    // booking ID is not embedded here (it travels in merchant_param1 and is
+    // looked up from the Payment row). "ORD" + 13-digit time + 4 random digits.
+    const orderId = `ORD${Date.now()}${crypto.randomInt(1000, 10000)}`;
 
     await Payment.create({
       order_id:   orderId,
