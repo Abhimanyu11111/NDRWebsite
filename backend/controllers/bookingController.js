@@ -8,7 +8,7 @@ import Payment from "../models/Payment.js";
 import { Op } from "sequelize";
 
 import { generateBookingId } from "../utils/dateHelpers.js";
-import { sendBookingConfirmation, sendBookingCancellation, sendSlotAvailableNotification } from "../src/services/emailService.js";
+import { sendBookingCancellation, sendSlotAvailableNotification } from "../src/services/emailService.js";
 
 import {
   countWorkingDays,
@@ -357,16 +357,8 @@ export const createBooking = async (req, res) => {
 
     await t.commit();
 
-    sendBookingConfirmation({
-      email:     user.email,
-      name:      user.name,
-      bookingId: booking.booking_id,
-      room:      room.title,
-      startDate: start.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
-      endDate:   end.toLocaleString("en-IN",   { timeZone: "Asia/Kolkata" }),
-      durationLabel: getBookingDurationLabel(window.bookingType, durationMinutes),
-      totalPrice,
-    }).catch((e) => console.error("Email error:", e));
+    // No email here: an unpaid booking is only a 15-minute hold, not a booking.
+    // The user is emailed once payment succeeds (sendBookingPaymentConfirmation).
 
     res.status(201).json({
       success:    true,
@@ -584,11 +576,16 @@ export const cancelBooking = async (req, res) => {
       { where: { booking_id, status: "ACTIVE" }, transaction: t }
     );
 
+    // An unpaid (PENDING) booking was never confirmed to the user, so releasing
+    // it sends no email; only a paid booking gets a cancellation notice.
+    const wasConfirmed = booking.status === "CONFIRMED";
     booking.status = "CANCELLED";
     await booking.save({ transaction: t });
     await t.commit();
 
-    const owner = await User.findByPk(booking.user_id, { attributes: ["email", "name"] });
+    const owner = wasConfirmed
+      ? await User.findByPk(booking.user_id, { attributes: ["email", "name"] })
+      : null;
     if (owner) {
       sendBookingCancellation({
         email:     owner.email,

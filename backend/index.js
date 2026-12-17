@@ -135,6 +135,17 @@ const startServer = async () => {
           " Set FRONTEND_URL to the live site address (for example https://your-domain) on the server."
         );
       }
+
+      // Say which payment gateway is in use, so a server left on the test gateway is noticed.
+      const liveGateway = process.env.CCAVENUE_ENV === "production";
+      console.log(` Payment gateway: CCAvenue ${liveGateway ? "LIVE (secure.ccavenue.com)" : "TEST (test.ccavenue.com)"}`);
+      const callbackUrl = String(process.env.CCAVENUE_REDIRECT_URL || process.env.CCA_REDIRECT_URL || "");
+      if (liveGateway && !/^https:\/\//i.test(callbackUrl)) {
+        console.error(
+          " CCA_REDIRECT_URL must be the live https address of /api/payment/callback" +
+          " (for example https://your-domain/api/payment/callback); payments cannot complete otherwise."
+        );
+      }
     });
   } catch (error) {
     console.error(" Unable to start server:", error);

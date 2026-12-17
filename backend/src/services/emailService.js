@@ -303,48 +303,6 @@ const sendRegistrationRejectedEmail = async ({ email, name, reason, registerUrl 
 /* Booking emails                                                      */
 /* ------------------------------------------------------------------ */
 
-/**
- * Booking created, payment pending.
- * @param {Object} data - { email, name, bookingId, room, startDate, endDate, durationLabel, totalPrice }
- */
-const sendBookingConfirmation = async (data) => {
-  const { email, name, bookingId, room, startDate, endDate, durationLabel, totalPrice } = data;
-  const rows = [
-    ["Booking ID", bookingId],
-    ["Data room", room],
-    ["Start", startDate],
-    ["End", endDate],
-    ["Duration", durationLabel || "As selected"],
-    ["Amount payable", formatAmount(totalPrice)],
-  ];
-  const accountUrl = appUrl("/account");
-
-  return sendMail(
-    {
-      from: mailFrom,
-      to: email,
-      subject: `Booking ${plainText(bookingId)} created: payment pending`,
-      text: textEmail([
-        `Dear ${plainName(name)},`,
-        "Your Virtual Data Room booking has been created. Please complete the payment within 15 minutes to confirm it. Unpaid bookings are released automatically.",
-        detailsText(rows),
-        `View your bookings: ${accountUrl}`,
-      ]),
-      html: layout({
-        preheader: `Complete payment within 15 minutes to confirm booking ${plainText(bookingId)}.`,
-        title: "Booking created: payment pending",
-        bodyHtml:
-          paragraph(`Dear ${escapeHtml(plainName(name))},`) +
-          paragraph("Your Virtual Data Room booking has been created. Please complete the payment within <strong>15 minutes</strong> to confirm it. Unpaid bookings are released automatically.") +
-          detailsTable(rows) +
-          button("View my bookings", accountUrl),
-      }),
-    },
-    `Booking confirmation email sent to ${email}`,
-    "Error sending booking confirmation email:"
-  );
-};
-
 const sendBookingPaymentConfirmation = async (data) => {
   const { email, name, bookingId, room, startDate, endDate, durationLabel, totalPrice } = data;
   const rows = [
@@ -468,7 +426,6 @@ export {
   sendRegistrationApprovedEmail,
   sendRegistrationRejectedEmail,
   sendPasswordResetEmail,
-  sendBookingConfirmation,
   sendBookingPaymentConfirmation,
   sendSlotAvailableNotification,
   sendBookingCancellation,
