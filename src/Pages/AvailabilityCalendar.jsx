@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import styles from "../Component/Styles/AvailabilityCalendar.module.css";
 
 /* ====================== HELPER FUNCTIONS ====================== */
@@ -35,6 +35,7 @@ export default function AvailabilityCalendar({
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
   const [hoveredCell, setHoveredCell] = useState(null);
+  const tableContainerRef = useRef(null);
 
   const holidayMap = useMemo(
     () => new Map(holidays.map((h) => [h.date, h])),
@@ -121,6 +122,17 @@ export default function AvailabilityCalendar({
     setCurrentYear(now.getFullYear());
   };
 
+  /* --- On narrow screens, scroll the table so today is the first visible day --- */
+  useEffect(() => {
+    const container = tableContainerRef.current;
+    if (!container) return;
+    const anchor = container.querySelector("[data-scroll-anchor='true']");
+    const roomHeader = container.querySelector("thead th");
+    container.scrollLeft = anchor && roomHeader
+      ? Math.max(0, anchor.offsetLeft - roomHeader.offsetWidth)
+      : 0;
+  }, [currentMonth, currentYear, rooms.length, loading]);
+
   /* --- Check if date is in the past --- */
   const isPastDate = (date) => {
     const checkDate = new Date(date);
@@ -150,7 +162,7 @@ export default function AvailabilityCalendar({
           </p>
         </div>
         <div className={styles.headerRight}>
-          <button className={styles.todayBtn} onClick={goToToday}>
+          <button type="button" className={styles.todayBtn} onClick={goToToday}>
             Today
           </button>
         </div>
@@ -178,6 +190,12 @@ export default function AvailabilityCalendar({
           <div className={`${styles.legendBox} ${styles.weekend}`}></div>
           <span>Weekend</span>
         </div>
+        {onDateSelect && (
+          <div className={styles.legendItem}>
+            <div className={`${styles.legendBox} ${styles.notBookable}`}></div>
+            <span>Not open for booking</span>
+          </div>
+        )}
         <div className={styles.legendItem}>
           <div className={`${styles.legendBox} ${styles.past}`}></div>
           <span>Past</span>
@@ -190,13 +208,13 @@ export default function AvailabilityCalendar({
 
       {/* Month Navigation */}
       <div className={styles.monthNav}>
-        <button className={styles.navBtn} onClick={goToPrevMonth}>
+        <button type="button" className={styles.navBtn} onClick={goToPrevMonth}>
           ‹ Previous
         </button>
         <h3 className={styles.monthTitle}>
           {MONTHS[currentMonth]} {currentYear}
         </h3>
-        <button className={styles.navBtn} onClick={goToNextMonth}>
+        <button type="button" className={styles.navBtn} onClick={goToNextMonth}>
           Next ›
         </button>
       </div>
@@ -206,13 +224,17 @@ export default function AvailabilityCalendar({
       {loading && Object.keys(bookingsByRoom).length === 0 ? (
         <div className={styles.loading}>Loading availability...</div>
       ) : (
-        <div className={styles.tableContainer}>
+        <div className={styles.tableContainer} ref={tableContainerRef}>
           <table className={styles.calendarTable}>
             <thead>
               <tr>
                 <th className={styles.roomHeader}>Room</th>
                 {calendarDays.map((date) => (
-                  <th key={date.getTime()} className={styles.dateHeader}>
+                  <th
+                    key={date.getTime()}
+                    className={`${styles.dateHeader} ${isToday(date) ? styles.dateHeaderToday : ""}`}
+                    data-scroll-anchor={isToday(date) ? "true" : undefined}
+                  >
                     <div className={styles.dateHeaderContent}>
                       <div className={styles.dateDay}>{DAYS_SHORT[date.getDay()]}</div>
                       <div className={styles.dateNumber}>{date.getDate()}</div>
@@ -239,7 +261,12 @@ export default function AvailabilityCalendar({
                       !!onDateSelect && !past && status !== "booked" &&
                       (!isSelectableDate || isSelectableDate(date));
 
-                    let cellClass = `${styles.dateCell} ${styles[status]}`;
+                    // Free but outside the bookable window (too soon or too far ahead)
+                    const notBookable =
+                      !!onDateSelect && !past && !selectable &&
+                      (status === "available" || status === "weekend");
+
+                    let cellClass = `${styles.dateCell} ${notBookable ? styles.notBookable : styles[status]}`;
                     if (past) cellClass += ` ${styles.past}`;
                     if (todayDate) cellClass += ` ${styles.today}`;
                     if (selectable) cellClass += ` ${styles.selectable}`;
@@ -250,6 +277,8 @@ export default function AvailabilityCalendar({
                       tooltipText = "Past date";
                     } else if (govtHoliday) {
                       tooltipText = `Govt Holiday: ${govtHoliday.name}`;
+                    } else if (notBookable) {
+                      tooltipText = "Not open for booking yet";
                     } else if (status === "booked") {
                       tooltipText = "Already booked";
                     } else if (status === "partial") {

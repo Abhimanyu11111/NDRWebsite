@@ -44,6 +44,10 @@ export const createRoom = async (req, res) => {
       return res.status(400).json(validationError(`room_type must be one of: ${ROOM_TYPES.join(", ")}`));
     }
 
+    if (!(Number(full_day_rate) > 0)) {
+      return res.status(400).json(validationError("full_day_rate must be a positive amount"));
+    }
+
     const toNonNegativeNumber = (value) => {
       const num = Number(value);
       return Number.isFinite(num) && num >= 0 ? num : 0;

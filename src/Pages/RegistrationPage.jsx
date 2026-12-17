@@ -108,7 +108,7 @@ const RegistrationPage = () => {
             <div className={styles.field}>
               <label>Phone Number*</label>
               <div className={styles.phoneRow}>
-                <select disabled className={styles.countryCode}>
+                <select data-custom-arrow disabled className={styles.countryCode}>
                   <option>+91</option>
                 </select>
                 <input

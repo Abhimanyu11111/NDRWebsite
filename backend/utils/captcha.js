@@ -5,7 +5,12 @@ const getSecret = () => process.env.CAPTCHA_SECRET || process.env.JWT_SECRET;
 const usedCaptchaTokens = new Map();
 const CAPTCHA_TTL_MS = 3 * 60 * 1000;
 // Ambiguous characters (I, l, O, 0, 1) are intentionally excluded.
-const CAPTCHA_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789@#$%&?";
+// The check is case-sensitive, so lowercase letters whose glyph is just the
+// uppercase shape (c k p s u v w x z) are excluded too: in captchaImage.js they
+// differ only by a one-row offset, which the random vertical jitter hides.
+// q/9, h/n and S/5 differ by 1-2 pixels in that font, and a rotated j reads
+// as 3, so q, h, 5 and j are out.
+const CAPTCHA_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabdefgmnrty2346789@#$%&?";
 
 const cleanupUsedTokens = () => {
   const now = Date.now();

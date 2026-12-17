@@ -87,6 +87,7 @@ function SearchableBlockDropdown({ value = [], onChange }) {
       <div className={styles.filterRow}>
         <select
           className={styles.filterSelect}
+          aria-label="Filter blocks by regime"
           value={selectedRegime}
           onChange={(e) => { setSelectedRegime(e.target.value); setIsOpen(true); }}
         >
@@ -120,7 +121,8 @@ function SearchableBlockDropdown({ value = [], onChange }) {
       <input
         type="text"
         className={styles.searchInput}
-        placeholder="Type to search blocks (e.g., AA-ONHP-2017/11)..."
+        placeholder="Search blocks, e.g. AA-ONHP-2017/11"
+        aria-label="Search blocks"
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);

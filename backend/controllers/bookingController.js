@@ -8,7 +8,7 @@ import Payment from "../models/Payment.js";
 import { Op } from "sequelize";
 
 import { generateBookingId } from "../utils/dateHelpers.js";
-import { sendBookingConfirmation, sendSlotAvailableNotification } from "../src/services/emailService.js";
+import { sendBookingConfirmation, sendBookingCancellation, sendSlotAvailableNotification } from "../src/services/emailService.js";
 
 import {
   countWorkingDays,
@@ -33,6 +33,10 @@ import {
   isOptionalBoundedString,
   validationError,
 } from "../utils/validators.js";
+
+const toIndiaDateKey = (value) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" })
+    .format(new Date(value));
 
 /* =====================================================
    DATASET LOCK HELPER
@@ -133,7 +137,7 @@ export const getBookingPreview = async (req, res) => {
     }
 
     const room = await Room.findByPk(room_id);
-    if (!room) return res.status(404).json({ success: false, message: "Room not found" });
+    if (!room || !room.is_active) return res.status(404).json({ success: false, message: "Room not found" });
 
     const window = resolveBookingWindow({
       bookingType,
@@ -245,6 +249,10 @@ export const createBooking = async (req, res) => {
     if (!user || !room) {
       await t.rollback();
       return res.status(404).json({ success: false, message: "User or Room not found" });
+    }
+    if (!room.is_active) {
+      await t.rollback();
+      return res.status(400).json({ success: false, message: "This room is not open for booking." });
     }
 
     let window;
@@ -580,8 +588,28 @@ export const cancelBooking = async (req, res) => {
     await booking.save({ transaction: t });
     await t.commit();
 
+    const owner = await User.findByPk(booking.user_id, { attributes: ["email", "name"] });
+    if (owner) {
+      sendBookingCancellation({
+        email:     owner.email,
+        name:      owner.name,
+        bookingId: booking.booking_id,
+        room:      booking.room?.title || "",
+      }).catch((e) => console.error("Cancellation email error:", e));
+    }
+
+    // Only "notify me" subscriptions (they carry a date range) whose dates
+    // overlap the freed slot – not every notification that mentions this room.
+    const freedFrom = toIndiaDateKey(booking.start_datetime);
+    const freedTo   = toIndiaDateKey(new Date(new Date(booking.end_datetime).getTime() - 1));
     const notifications = await Notification.findAll({
-      where:   { room_id: booking.room_id, is_active: true },
+      where: {
+        room_id:    booking.room_id,
+        is_active:  true,
+        user_id:    { [Op.ne]: booking.user_id },
+        start_date: { [Op.ne]: null, [Op.lte]: freedTo },
+        end_date:   { [Op.ne]: null, [Op.gte]: freedFrom },
+      },
       include: [{ model: User, as: "user" }],
     });
 
@@ -590,6 +618,8 @@ export const cancelBooking = async (req, res) => {
         email: n.user.email,
         name:  n.user.name,
         room:  booking.room.title,
+        startDate: new Date(booking.start_datetime).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
+        endDate:   new Date(booking.end_datetime).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
       }).catch((e) => console.error("Notification email error:", e));
       n.is_active = false;
       await n.save();

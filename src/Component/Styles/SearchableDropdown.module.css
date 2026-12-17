@@ -1,145 +1,148 @@
+/* Block picker on the booking page. Uses the booking page tokens
+   (BookVDR.module.css) with fallbacks. */
+
 .searchableDropdown {
   position: relative;
   width: 100%;
+  display: grid;
+  grid-template-columns: minmax(150px, 220px) 1fr;
+  gap: 8px;
 }
 
 .filterRow {
-  margin-bottom: 8px;
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.filterSelect,
+.searchInput {
+  width: 100%;
+  height: var(--control-h, 44px);
+  padding: 0 12px;
+  border: 1px solid var(--border-strong, #cbd5e1);
+  border-radius: var(--radius, 8px);
+  background: var(--surface, #fff);
+  color: var(--text, #0f172a);
+  font: inherit;
+  font-size: 0.95em;
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .filterSelect {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1.5px solid #e2e8f0;
-  border-radius: 8px;
-  font-size: 14px;
-  background: white;
   cursor: pointer;
-  transition: border-color 0.2s;
-  color: #374151;
-  appearance: auto;
-}
-
-.filterSelect:focus {
-  outline: none;
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
 }
 
 .searchInput {
-  width: 100%;
-  padding: 10px 14px;
-  border: 1.5px solid #e2e8f0;
-  border-radius: 8px;
-  font-size: 14px;
-  transition: all 0.2s;
-  color: #374151;
-  margin-top: 6px;
+  grid-column: 2;
+  grid-row: 1;
 }
 
+.searchInput::placeholder {
+  color: var(--faint, #94a3b8);
+}
+
+.filterSelect:hover,
+.searchInput:hover {
+  border-color: var(--faint, #94a3b8);
+}
+
+.filterSelect:focus,
 .searchInput:focus {
   outline: none;
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
+  border-color: var(--primary, #1565c0);
+  box-shadow: 0 0 0 3px var(--primary-ring, rgba(21, 101, 192, 0.18));
 }
 
-.dropdownList {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
-  max-height: 320px;
-  overflow-y: auto;
-  background: white;
-  border: 1px solid #ddd;
-  border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
-  z-index: 1000;
-}
-
-.dropdownItem {
-  padding: 12px 14px;
-  cursor: pointer;
-  border-bottom: 1px solid #f5f5f5;
-  transition: background 0.15s;
-}
-
-.dropdownItem:hover {
-  background: #f8f9ff;
-}
-
-.dropdownItem:last-child {
-  border-bottom: none;
-}
-
-.blockMain {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 6px;
-}
-
-.blockMain strong {
-  font-size: 14px;
-  color: #1a1a1a;
-  flex: 1;
-}
-
-.regimeBadge {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  padding: 3px 10px;
-  border-radius: 12px;
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.blockMeta {
-  font-size: 12px;
-  color: #666;
-  line-height: 1.4;
-}
-
-/* ── Multi-select chips ── */
+/* Selected blocks, under the two controls */
 .chipsContainer {
+  grid-column: 1 / -1;
+  grid-row: 2;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 8px;
 }
 
 .chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: #eff6ff;
-  color: #2563eb;
-  border: 1px solid #bfdbfe;
-  border-radius: 6px;
-  padding: 3px 8px;
-  font-size: 12px;
-  font-weight: 500;
+  padding: 4px 6px 4px 10px;
+  border: 1px solid var(--primary-border, #b6d0f0);
+  border-radius: 999px;
+  background: var(--primary-soft, #e8f1fb);
+  color: var(--primary-hover, #0d47a1);
+  font-size: 0.82em;
+  font-weight: 600;
 }
 
 .chipRemove {
-  background: none;
-  border: none;
-  color: #93c5fd;
-  cursor: pointer;
-  font-size: 14px;
-  line-height: 1;
-  padding: 0;
-  margin-left: 2px;
+  width: 18px;
+  height: 18px;
   display: flex;
   align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--primary, #1565c0);
+  font-size: 1.05em;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .chipRemove:hover {
-  color: #1d4ed8;
+  background: rgba(21, 101, 192, 0.15);
 }
 
-/* ── Checkbox row in dropdown ── */
+/* Results list */
+.dropdownList {
+  position: absolute;
+  top: calc(var(--control-h, 44px) + 6px);
+  left: 0;
+  right: 0;
+  z-index: 50;
+  max-height: 320px;
+  overflow-y: auto;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: var(--radius-lg, 12px);
+  box-shadow: var(--shadow-pop, 0 12px 32px rgba(15, 23, 42, 0.16));
+}
+
+.selectedCount {
+  position: sticky;
+  top: 0;
+  padding: 8px 14px;
+  background: var(--primary-soft, #e8f1fb);
+  border-bottom: 1px solid var(--primary-border, #b6d0f0);
+  color: var(--primary-hover, #0d47a1);
+  font-size: 0.8em;
+  font-weight: 600;
+}
+
+.dropdownItem {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+  font-size: 0.9em;
+  color: var(--text-2, #334155);
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.dropdownItem:last-child {
+  border-bottom: none;
+}
+
+.dropdownItem:hover {
+  background: var(--subtle, #f8fafc);
+}
+
+.dropdownItemSelected,
+.dropdownItemSelected:hover {
+  background: var(--primary-soft, #e8f1fb);
+}
+
 .checkboxRow {
   display: flex;
   align-items: flex-start;
@@ -149,48 +152,78 @@
 .checkbox {
   width: 16px;
   height: 16px;
-  margin-top: 3px;
-  accent-color: #0066cc;
-  cursor: pointer;
+  margin-top: 2px;
   flex-shrink: 0;
+  accent-color: var(--primary, #1565c0);
+  cursor: pointer;
 }
 
 .blockInfo {
   flex: 1;
+  min-width: 0;
 }
 
-.dropdownItemSelected {
-  background: #f0f5ff;
+.blockMain {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 2px;
 }
 
-.dropdownItemSelected:hover {
-  background: #e8f0fe;
-}
-
-/* ── Selected count label ── */
-.selectedCount {
-  padding: 6px 14px;
-  font-size: 12px;
-  color: #0066cc;
+.blockMain strong {
+  flex: 1;
+  font-size: 1em;
   font-weight: 600;
-  background: #f0f5ff;
-  border-bottom: 1px solid #dde6ff;
+  color: var(--text, #0f172a);
 }
 
-/* ── Done button ── */
+.regimeBadge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--subtle, #f1f5f9);
+  border: 1px solid var(--border, #e2e8f0);
+  color: var(--text-2, #334155);
+  font-size: 0.78em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.blockMeta {
+  font-size: 0.85em;
+  color: var(--muted, #64748b);
+}
+
 .dropdownFooter {
+  position: sticky;
+  bottom: 0;
   padding: 10px 14px;
-  text-align: center;
-  font-size: 13px;
+  background: var(--primary, #1565c0);
+  color: #fff;
+  font-size: 0.87em;
   font-weight: 600;
-  color: white;
-  background: #0066cc;
+  text-align: center;
   cursor: pointer;
-  border-top: 1px solid #ddd;
-  border-radius: 0 0 8px 8px;
-  transition: background 0.15s;
 }
 
 .dropdownFooter:hover {
-  background: #0052a3;
+  background: var(--primary-hover, #0d47a1);
+}
+
+@media (max-width: 640px) {
+  .searchableDropdown {
+    grid-template-columns: 1fr;
+  }
+
+  .searchInput {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .chipsContainer {
+    grid-row: 3;
+  }
+
+  .dropdownList {
+    top: calc(var(--control-h, 44px) * 2 + 14px);
+  }
 }

@@ -31,7 +31,7 @@ const Notification = sequelize.define('Notification', {
     allowNull: true
   },
   type: {
-    type: DataTypes.ENUM('BOOKING', 'PAYMENT', 'SYSTEM', 'INFO', 'GENERAL'),
+    type: DataTypes.ENUM('BOOKING', 'PAYMENT', 'SYSTEM', 'INFO', 'GENERAL', 'REGISTRATION'),
     allowNull: true,
     defaultValue: 'GENERAL'
   },

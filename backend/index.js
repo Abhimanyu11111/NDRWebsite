@@ -17,6 +17,7 @@ import { rateLimit } from "./middleware/rateLimit.js";
 import { startBookingExpiryCron } from "./cron/bookingExpiryCron.js";
 import sequelize from "./src/config/db.js";
 import { ensureUserLocationSchema } from "./src/config/userLocationSchema.js";
+import { ensureNotificationTypeSchema } from "./src/config/notificationTypeSchema.js";
 import './models/associations.js';
 
 // ROUTES
@@ -64,15 +65,19 @@ app.use(securityHeaders);
 const corsMiddleware = cors(corsOptions);
 app.use((req, res, next) => {
   if (shouldBypassCors(req)) return next();
-  return corsMiddleware(req, res, next);
+  return corsMiddleware(req, res, (err) => {
+    // A refused origin is a client error, not a server fault.
+    if (err) return res.status(403).json({ success: false, message: "Origin not allowed" });
+    next();
+  });
 });
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.use(validateRequestPayload);
 app.use(useragentMiddleware());
 
-// STATIC FILES
-app.use("/invoices", express.static("invoices"));
+// Invoices (backend/invoices) hold customer names and emails, so they are
+// deliberately not served as public static files.
 
 // API ROUTES
 app.use("/api", burstLimiter, apiLimiter);
@@ -113,6 +118,7 @@ const startServer = async () => {
 
     // Must run before serving requests: adds users.country / widens pincode
     await ensureUserLocationSchema(sequelize);
+    await ensureNotificationTypeSchema(sequelize);
 
     // Start cron job
     startBookingExpiryCron();
@@ -120,6 +126,15 @@ const startServer = async () => {
 
     app.listen(PORT, () => {
       console.log(` Server running on http://localhost:${PORT}`);
+      // Links in every email (sign in, password reset, booking) are built from FRONTEND_URL.
+      const frontendUrl = String(process.env.FRONTEND_URL || "").trim();
+      if (!frontendUrl || /localhost|127\.0\.0\.1/i.test(frontendUrl)) {
+        const level = process.env.NODE_ENV === "production" ? "error" : "warn";
+        console[level](
+          ` FRONTEND_URL is "${frontendUrl || "(not set)"}". Links in emails will point here.` +
+          " Set FRONTEND_URL to the live site address (for example https://your-domain) on the server."
+        );
+      }
     });
   } catch (error) {
     console.error(" Unable to start server:", error);

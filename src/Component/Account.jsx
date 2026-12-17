@@ -358,8 +358,9 @@ export default function Account() {
               {passwordError && <div className={styles.errorAlert}>{passwordError}</div>}
               {passwordMessage && <div className={styles.successAlert}>{passwordMessage}</div>}
 
-              <label className={styles.formLabel}>Current Password</label>
+              <label className={styles.formLabel} htmlFor="pw-current">Current Password</label>
               <input
+                id="pw-current"
                 className={styles.formInput}
                 type="password"
                 value={passwordForm.currentPassword}
@@ -368,8 +369,9 @@ export default function Account() {
                 required
               />
 
-              <label className={styles.formLabel}>New Password</label>
+              <label className={styles.formLabel} htmlFor="pw-new">New Password</label>
               <input
+                id="pw-new"
                 className={styles.formInput}
                 type="password"
                 value={passwordForm.newPassword}
@@ -379,9 +381,13 @@ export default function Account() {
                 pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).{12,}"
                 required
               />
+              <p className={styles.formHint}>
+                At least 12 characters, with upper and lower case letters, a number and a symbol.
+              </p>
 
-              <label className={styles.formLabel}>Confirm New Password</label>
+              <label className={styles.formLabel} htmlFor="pw-confirm">Confirm New Password</label>
               <input
+                id="pw-confirm"
                 className={styles.formInput}
                 type="password"
                 value={passwordForm.confirmPassword}

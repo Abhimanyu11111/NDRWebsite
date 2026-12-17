@@ -1,670 +1,538 @@
 /* =====================================================
-   VDR BOOKING SYSTEM — MODERN EDITION
-   Clean · Interesting · Professional
+   VDR BOOKING PAGE
+   One palette and one set of control sizes, matching the
+   Account page (#1565c0 header, white cards, small caps labels).
+   Tokens are scoped to the page so they never leak into other
+   pages; AvailabilityCalendar and SearchableBlockDropdown render
+   inside it and read the same tokens.
    ===================================================== */
 
-:root {
-  --primary: #1a3a6b;
-  --primary-hover: #14305a;
-  --primary-light: #e8eef7;
-  --accent: #f97316;
-  --accent-hover: #ea580c;
-  
-  --success: #16a34a;
-  --success-light: #dcfce7;
-  --danger: #dc2626;
-  --danger-light: #fee2e2;
-  --warning: #f59e0b;
-  
-  --text: #0f172a;
-  --text-light: #475569;
-  --text-muted: #94a3b8;
-  
-  --bg: #f8fafc;
-  --card: #ffffff;
-  --input: #f9fbfd;
-  --hover: #f1f5f9;
-  
-  --border: #e2e8f0;
-  --radius: 12px;
-  --shadow: 0 4px 12px rgba(0,0,0,0.08);
-  --shadow-lg: 0 8px 24px rgba(0,0,0,0.12);
-  --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* ===================== CONTAINER ===================== */
 .bookingContainer {
-  /* Full-bleed background; content column capped at ~1200px */
+  --primary: #1565c0;
+  --primary-hover: #0d47a1;
+  --primary-soft: #e8f1fb;
+  --primary-border: #b6d0f0;
+  --primary-ring: rgba(21, 101, 192, 0.18);
+
+  --text: #0f172a;
+  --text-2: #334155;
+  --muted: #64748b;
+  --faint: #94a3b8;
+
+  --bg: #f4f6fa;
+  --surface: #ffffff;
+  --subtle: #f8fafc;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  --danger: #b91c1c;
+  --danger-soft: #fef2f2;
+  --danger-border: #fecaca;
+  --warning-text: #92400e;
+  --warning-soft: #fffbeb;
+  --warning-border: #fde68a;
+
+  --radius-lg: 12px;
+  --radius: 8px;
+  --control-h: 44px;
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 2px 8px rgba(15, 23, 42, 0.05);
+  --shadow-pop: 0 12px 32px rgba(15, 23, 42, 0.16);
+
   width: 100%;
-  box-sizing: border-box;
-  padding: 2.5rem max(2rem, calc((100% - 1200px) / 2));
-  background: var(--bg);
   min-height: 100vh;
-  font-family: 'Segoe UI', sans-serif;
-  animation: fadeIn 0.4s ease;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
 }
 
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+.bookingContainer *,
+.bookingContainer *::before,
+.bookingContainer *::after {
+  box-sizing: border-box;
 }
 
-/* ===================== HEADER ===================== */
+.bookingContainer :focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ===================== HEADER (same as Account) ===================== */
 .bookingHeader {
-  margin-bottom: 2.5rem;
-  padding: 1.5rem 2rem;
-  background: linear-gradient(135deg, #1e40af 0%, #1e3a8a 100%);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-lg);
-  position: relative;
-  overflow: hidden;
+  background: linear-gradient(135deg, #1565c0 0%, #1976d2 100%);
+  padding: 1.25rem 2rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
-.bookingHeader::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 300px;
-  height: 300px;
-  background: radial-gradient(circle, rgba(255,255,255,0.05), transparent);
-  pointer-events: none;
-}
-
-.headerLogo {
-  width: 48px;
-  height: 48px;
-  background: rgba(255,255,255,0.15);
-  border-radius: 10px;
+.headerContent {
+  max-width: 1280px;
+  margin: 0 auto;
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  justify-content: center;
-  font-size: 1.4em;
-  flex-shrink: 0;
+  gap: 1rem;
 }
 
 .headerTextGroup {
   display: flex;
   align-items: center;
   gap: 14px;
+  min-width: 0;
 }
 
-.headerContent {
+.headerLogo {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  position: relative;
-  z-index: 1;
+  justify-content: center;
 }
 
 .bookingHeader h1 {
-  font-size: 2em;
-  font-weight: 800;
-  color: white;
-  letter-spacing: -0.02em;
-  margin: 0 0 0.35rem;
-  line-height: 1.2;
-  text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  margin: 0 0 2px;
+  font-size: 1.6em;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #fff;
 }
 
 .bookingHeader p {
-  color: rgba(255,255,255,0.8);
-  font-size: 1em;
   margin: 0;
+  font-size: 0.9em;
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .bookingHeader p strong {
-  color: var(--accent);
-  font-weight: 700;
+  color: #fff;
+  font-weight: 600;
 }
 
 .headerActions {
   display: flex;
   gap: 10px;
-  align-items: center;
   flex-shrink: 0;
 }
 
 .btnAccount,
 .btnLogout {
-  padding: 0.6rem 1.2rem;
-  border: 1.5px solid rgba(255,255,255,0.4);
-  border-radius: 8px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: var(--transition);
-  background: rgba(255,255,255,0.12);
-  color: white;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 7px;
+  height: 38px;
+  padding: 0 1.1rem;
+  border: 1.5px solid rgba(255, 255, 255, 0.4);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  font: inherit;
   font-size: 0.9em;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
 }
 
-.btnAccount:hover {
-  background: rgba(255,255,255,0.22);
-  border-color: rgba(255,255,255,0.6);
-  transform: translateY(-1px);
-}
-
+.btnAccount:hover,
 .btnLogout:hover {
-  background: rgba(255,255,255,0.22);
-  border-color: rgba(255,255,255,0.6);
-  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.25);
+  border-color: rgba(255, 255, 255, 0.7);
 }
 
-/* ===================== GRID ===================== */
+/* ===================== PAGE BODY ===================== */
+.pageBody {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 2rem 2rem 3rem;
+}
+
+.availabilitySection {
+  margin-bottom: 1.5rem;
+}
+
 .bookingGrid {
   display: grid;
-  grid-template-columns: 1fr 400px;
-  gap: 2rem;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 1.5rem;
+  align-items: stretch; /* both columns end on the same line */
+}
+
+/* The summary fills its column, so its bottom edge lines up with the form card */
+.summaryColumn {
+  display: flex;
+}
+
+.summaryColumn > .summaryCard {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Price + button sit together at the bottom of the summary */
+.summaryFooter {
+  margin-top: auto;
+}
+
+/* ===================== STEPS (inside the booking details card) ===================== */
+.stepHeading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 1rem;
+}
+
+.stepHeadingNext {
+  margin-top: 1.75rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.stepNum {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  color: var(--primary);
+  font-size: 0.85em;
+  font-weight: 700;
+}
+
+.stepTitle {
+  margin: 3px 0 2px;
+  font-size: 1em;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.stepSubtitle {
+  margin: 0;
+  font-size: 0.85em;
+  color: var(--muted);
+}
+
+/* ===================== CARDS ===================== */
+.card,
+.summaryCard {
+  position: relative; /* the date dropdown overflows the card, so no overflow: hidden */
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  padding: 1.5rem;
+}
+
+.card + .card {
+  margin-top: 1.5rem;
+}
+
+/* Lift the card holding an open dropdown above the next card */
+.card:focus-within {
+  z-index: 10;
+}
+
+.cardHeader,
+.summaryHeader {
+  margin-bottom: 1.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.cardTitle,
+.summaryTitle {
+  margin: 0 0 2px;
+  font-size: 1.1em;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.cardSubtitle,
+.summarySubtitle {
+  margin: 0;
+  font-size: 0.87em;
+  color: var(--muted);
+}
+
+/* ===================== FORM BASICS ===================== */
+.formGroup + .formGroup {
+  margin-top: 1.25rem;
+}
+
+.formGroup label,
+.sectionLabel,
+.fieldLabel {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.75em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.required {
+  color: var(--danger);
+  margin-left: 2px;
+}
+
+.fieldHint {
+  margin: 8px 0 0;
+  font-size: 0.8em;
+  color: var(--muted);
+}
+
+/* One look for every text-like control on the page */
+.formSelect,
+.formTextarea,
+.dateRangeInput,
+.timeSelection input {
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95em;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.formSelect {
+  cursor: pointer;
+}
+
+.formTextarea {
+  padding: 10px 12px;
+  min-height: 88px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.formSelect:hover,
+.formTextarea:hover,
+.dateRangeInput:hover:not(:disabled) {
+  border-color: var(--faint);
+}
+
+.formSelect:focus,
+.formTextarea:focus,
+.timeSelection input:focus,
+.dateRangeInputActive {
+  outline: none;
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 3px var(--primary-ring);
 }
 
 .roomGrid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1rem;
-  margin-bottom: 1.5rem;
 }
 
-.roomGrid .formGroup {
-  margin-bottom: 0;
+.roomGrid .formGroup + .formGroup {
+  margin-top: 0;
 }
 
-/* ===================== CARDS ===================== */
-.card {
-  background: var(--card);
-  border-radius: var(--radius);
-  padding: 2rem;
-  margin-bottom: 1.75rem;
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow);
-  transition: box-shadow 0.2s ease;
-  position: relative;
-  /* overflow must stay visible - the date dropdown extends past the card */
+.roomGrid + .formGroup {
+  margin-top: 1.25rem;
 }
 
-/* Lift the card holding an open dropdown above its siblings */
-.card:hover,
-.card:focus-within {
-  box-shadow: var(--shadow-lg);
-  z-index: 10;
-}
-
-.cardTitle {
-  font-size: 1.2em;
-  font-weight: 800;
-  color: var(--text);
-  margin-bottom: 0.5rem;
-  letter-spacing: -0.01em;
-  border-left: 4px solid var(--accent);
-  padding-left: 1rem;
-}
-
-.cardSubtitle {
-  color: var(--text-light);
-  font-size: 0.9em;
-  margin-bottom: 1.5rem;
-  padding-left: 1rem;
-  line-height: 1.6;
-}
-
-.stickyCard {
-  position: sticky;
-  top: 1.5rem;
-}
-
-/* ===================== FORM ELEMENTS ===================== */
-.formGroup {
-  margin-bottom: 1.5rem;
-}
-
-.formGroup label {
-  display: block;
-  font-weight: 700;
-  color: var(--text);
-  margin-bottom: 0.6rem;
-  font-size: 0.85em;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.required {
-  color: var(--danger);
-  margin-left: 4px;
-}
-
-.fieldHelper {
-  font-size: 0.85em;
-  color: var(--text-muted);
-  margin: 5px 0 10px 0;
-  font-style: italic;
-}
-
-.formSelect {
-  width: 100%;
-  box-sizing: border-box;
-  font-family: inherit;
-  padding: 0.9rem 1rem;
-  border: 2px solid var(--border);
-  border-radius: 8px;
-  font-size: 0.95em;
-  color: var(--text);
-  background: var(--input);
-  transition: var(--transition);
-  cursor: pointer;
-}
-
-.formSelect:hover {
-  border-color: var(--accent);
-  background: white;
-}
-
-.formSelect:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(249,115,22,0.1);
-  background: white;
-}
-
-.formTextarea {
-  width: 100%;
-  box-sizing: border-box;
-  font-family: inherit;
-  color: var(--text);
-  background: var(--input);
-  padding: 0.75rem 1rem;
-  border: 2px solid var(--border);
-  border-radius: 8px;
-  font-size: 0.95em;
-  line-height: 1.6;
-  resize: vertical;
-  min-height: 84px;
-  transition: var(--transition);
-}
-
-.formTextarea:hover {
-  border-color: var(--accent);
-  background: white;
-}
-
-.formTextarea:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(249,115,22,0.1);
-  background: white;
-}
-
-.charCount {
-  text-align: right;
-  font-size: 0.8em;
-  color: var(--text-muted);
-  margin-top: 5px;
-}
-
-/* ===================== DURATION TABS ===================== */
+/* ===================== DURATION (segmented choice) ===================== */
 .durationTabs {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
 
 .durationTab {
-  flex: 1;
-  padding: 0.875rem 1rem;
-  border: 2px solid var(--border);
-  border-radius: 8px;
-  background: var(--input);
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
   color: var(--text);
-  font-family: inherit;
-  font-weight: 700;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
-  transition: var(--transition);
-  text-align: center;
-  text-transform: uppercase;
-  font-size: 0.8em;
-  letter-spacing: 0.05em;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
 }
 
 .durationTab:hover {
-  border-color: var(--accent);
-  background: white;
+  border-color: var(--faint);
 }
 
-/* Active state must win over :hover, otherwise white text sits on a white background */
 .durationTabActive,
 .durationTabActive:hover {
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
-  border-color: var(--accent);
-  color: white;
-  box-shadow: 0 4px 12px rgba(249,115,22,0.3);
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 1px var(--primary);
 }
 
 .durationTab span,
-.durationTab small { display: block; }
+.durationTab small {
+  display: block;
+}
+
+.durationTab span {
+  font-size: 0.95em;
+  font-weight: 600;
+}
+
+.durationTabActive span {
+  color: var(--primary);
+}
 
 .durationTab small {
-  margin-top: 5px;
-  font-size: 0.72em;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-  opacity: 0.85;
+  margin-top: 2px;
+  font-size: 0.8em;
+  color: var(--muted);
 }
 
-/* ===================== DATE PICKER ===================== */
-.sectionLabel {
-  display: block;
-  font-size: 0.75em;
-  font-weight: 700;
-  color: var(--text-light);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  margin-bottom: 0.6rem;
-}
-
+/* ===================== DATE FIELDS ===================== */
 .dateRangeRow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   position: relative;
-  flex-wrap: wrap;
-}
-
-.fromToText {
-  font-size: 0.9em;
-  font-weight: 600;
-  color: var(--text-light);
-  white-space: nowrap;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
 }
 
 .dateRangeInput {
-  flex: 1;
-  min-width: 140px;
-  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.7rem 1rem;
-  border: 1.5px solid var(--border);
-  border-radius: 8px;
-  background: white;
-  cursor: pointer;
-  transition: var(--transition);
   gap: 8px;
+  text-align: left;
+  cursor: pointer;
 }
 
-.dateRangeInput:hover {
-  border-color: #9ca3af;
-}
-
-.dateRangeInputActive {
-  border-color: #3b82f6 !important;
-  box-shadow: 0 0 0 3px rgba(59,130,246,0.12);
+.dateRangeInput:disabled {
+  cursor: not-allowed;
+  background: var(--subtle);
 }
 
 .dateRangeInputReadonly,
-.dateRangeInputReadonly:hover {
+.dateRangeInputReadonly:disabled {
   cursor: default;
-  background: #f8fafc;
-  border-color: var(--border);
-}
-
-.timeSelection {
-  margin-top: 14px;
-  padding: 12px 14px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: #f8fafc;
-}
-
-.timeSelection label {
-  flex: 0 0 auto;
-  margin: 0;
-  font-size: 0.8em;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.timeSelection input {
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: white;
-  color: var(--text);
-  font: inherit;
-}
-
-.deviceTimeButton {
-  flex: 0 0 auto;
-  padding: 8px 11px;
-  border: 1px solid #b9c9dc;
-  border-radius: 7px;
-  color: #245b96;
-  background: #fff;
-  font: inherit;
-  font-size: 0.72em;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.deviceTimeButton:hover,
-.deviceTimeButtonActive {
-  border-color: #82a9d5;
-  background: #eaf3fd;
-}
-
-.timeSelection span {
-  color: var(--text-muted);
-  font-size: 0.78em;
+  background: var(--subtle);
 }
 
 .dateRangePlaceholder {
-  color: var(--text-muted);
-  font-size: 0.9em;
+  color: var(--faint);
 }
 
 .dateRangeValue {
   color: var(--text);
-  font-size: 0.9em;
   font-weight: 600;
 }
 
 .calIconSvg {
-  color: #9ca3af;
-  flex-shrink: 0;
   width: 18px;
   height: 18px;
+  flex-shrink: 0;
+  color: var(--muted);
 }
 
-/* Keep old names for backward compat */
-.dateFieldsRow {
-  display: flex;
-  align-items: stretch;
-  border: 2px solid var(--border);
+/* 8-hour start time row */
+.timeSelection {
+  margin-top: 1rem;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 10px;
+  align-items: end;
+}
+
+.timeSelection label {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.deviceTimeButton {
+  height: var(--control-h);
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  position: relative;
-  background: var(--card);
-  transition: var(--transition);
-}
-
-.dateFieldsRow:hover {
-  border-color: var(--accent);
-  box-shadow: 0 4px 12px rgba(249,115,22,0.1);
-}
-
-.dateField {
-  flex: 1;
-  padding: 1.25rem;
-  cursor: pointer;
-  transition: var(--transition);
-  border-radius: var(--radius);
-}
-
-.dateField:hover {
-  background: var(--hover);
-}
-
-.dateFieldActive {
-  background: rgba(249,115,22,0.1) !important;
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.dateFieldReadonly {
-  cursor: default;
-  opacity: 0.6;
-}
-
-.dateFieldReadonly:hover {
-  background: transparent;
-}
-
-.dateFieldDivider {
-  display: flex;
-  align-items: center;
-  padding: 0 15px;
-  color: var(--accent);
-  font-size: 1.5em;
-  font-weight: 700;
-  border-left: 2px solid var(--border);
-  border-right: 2px solid var(--border);
-}
-
-.dateFieldLabel {
-  font-size: 0.7em;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--accent);
-  margin-bottom: 6px;
-}
-
-.dateFieldValue {
-  font-size: 1.3em;
-  font-weight: 800;
-  color: var(--text);
-}
-
-.dateFieldPlaceholder {
-  font-size: 1em;
-  color: var(--text-muted);
-}
-
-.dateFieldDay {
-  font-size: 0.75em;
-  color: var(--text-light);
-  margin-top: 4px;
-}
-
-.fieldHint {
-  margin: 8px 0 0;
-  font-size: 0.78em;
-  color: var(--text-muted);
-  line-height: 1.5;
-}
-
-.durationInfo {
-  margin-top: 0.5rem;
-  padding: 10px 14px;
-  border-radius: 8px;
-  background: var(--primary-light);
+  background: var(--surface);
   color: var(--primary);
-  font-size: 0.88em;
-  line-height: 1.5;
+  font: inherit;
+  font-size: 0.87em;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.deviceTimeButton:hover {
+  border-color: var(--primary);
+}
+
+.deviceTimeButtonActive,
+.deviceTimeButtonActive:hover {
+  border-color: var(--primary-border);
+  background: var(--primary-soft);
+}
+
+.timeSelection span {
+  grid-column: 1 / -1;
+  font-size: 0.8em;
+  color: var(--muted);
+}
+
+/* Selected window, shown under the date fields */
+.durationInfo {
+  margin-top: 1.25rem;
+  padding: 10px 12px;
+  border: 1px solid var(--primary-border);
+  border-radius: var(--radius);
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+  font-size: 0.87em;
+}
+
+.durationInfoBlocked {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .blockedWarning {
-  color: var(--danger);
+  display: block;
+  margin-top: 2px;
   font-weight: 600;
 }
 
-.summaryPriceRow {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 0.85em;
-  color: #555;
-  padding: 0.2rem 0;
-}
-
-/* ===================== CALENDAR DROPDOWN ===================== */
+/* ===================== DATE PICKER DROPDOWN ===================== */
 .calDropdown {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 6px);
   left: 0;
-  z-index: 10000;
-  background: white;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 1rem 1rem 0.75rem;
-  box-shadow: 0 8px 30px rgba(0,0,0,0.15);
-  animation: slideDown 0.2s ease;
+  z-index: 50;
   width: 300px;
-}
-
-@keyframes slideDown {
-  from { 
-    opacity: 0; 
-    transform: translateY(-15px) scale(0.95); 
-  }
-  to { 
-    opacity: 1; 
-    transform: translateY(0) scale(1); 
-  }
-}
-
-.calInfoStrip {
-  display: flex;
-  gap: 8px;
-  background: rgba(249,115,22,0.15); /* ✅ Slightly darker for contrast */
-  border-left: 4px solid var(--accent);
-  border-radius: 8px;
   padding: 12px;
-  font-size: 0.85em;
-  color: var(--text);
-  margin-bottom: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
 }
 
-.calInfoStrip span:first-child {
-  font-size: 1.2em;
+/* Open under the "To" field when picking the end date */
+.calDropdownEnd {
+  left: calc(50% + 0.5rem);
 }
 
-.calSelectingLabel {
-  font-size: 0.9em;
-  font-weight: 800; /* ✅ Bolder text */
-  color: var(--text);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: 1rem;
-  padding: 0.75rem;
-  background: linear-gradient(to right, rgba(249,115,22,0.1), transparent);
-  border-left: 4px solid var(--accent);
-  border-radius: 4px;
-}
-
-/* Mini Calendar */
 .miniCal {
   width: 100%;
-  background: white;
 }
 
 .calNav {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 0.75rem;
-}
-
-.calMonthLabel {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
+  margin-bottom: 8px;
 }
 
 .calMonthTitle {
@@ -673,56 +541,48 @@
   color: var(--text);
 }
 
-.calDropArrow {
-  font-size: 0.75em;
-  color: var(--text-light);
-  line-height: 1;
-}
-
 .calNavBtns {
   display: flex;
-  gap: 2px;
+  gap: 4px;
 }
 
 .calNavBtn {
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: white;
-  font-size: 1em;
-  font-weight: bold;
-  cursor: pointer;
-  transition: var(--transition);
+  width: 30px;
+  height: 30px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-light);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 1.1em;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .calNavBtn:hover:not(:disabled) {
-  background: #f1f5f9;
-  border-color: #94a3b8;
-  color: var(--text);
+  background: var(--subtle);
+  border-color: var(--border-strong);
 }
 
 .calNavBtn:disabled {
-  opacity: 0.3;
+  opacity: 0.35;
   cursor: not-allowed;
 }
 
 .calGrid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 1px;
+  gap: 2px 0;
 }
 
 .calDayHead {
+  padding: 4px 0;
   text-align: center;
   font-size: 0.72em;
   font-weight: 600;
-  color: #94a3b8;
-  padding: 6px 4px;
+  color: var(--faint);
 }
 
 .calDay {
@@ -730,22 +590,19 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 400;
-  font-size: 0.85em;
   border-radius: 50%;
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  font-size: 0.87em;
   color: var(--text);
+  cursor: pointer;
+  transition: background 0.12s;
 }
 
-.calDay:hover:not(.calDayDisabled):not(.calDayOverflow) {
-  background: #f1f5f9;
+.calDay:hover:not(.calDayDisabled):not(.calDayOverflow):not(.calDayStart):not(.calDayEnd) {
+  background: var(--subtle);
 }
 
 .calDayOverflow {
-  color: #cbd5e1;
-  cursor: default;
-  font-size: 0.8em;
+  visibility: hidden;
 }
 
 .calDayDisabled {
@@ -755,313 +612,289 @@
 
 .calDayToday {
   font-weight: 700;
-  color: #2563eb;
+  color: var(--primary);
+}
+
+.calDayInRange {
+  border-radius: 0;
+  background: var(--primary-soft);
+  color: var(--primary-hover);
 }
 
 .calDayStart,
 .calDayEnd {
-  background: #2563eb !important;
-  color: white !important;
+  background: var(--primary) !important;
+  color: #fff !important;
   font-weight: 700;
-  border-radius: 50%;
 }
 
-.calDayInRange {
-  background: #dbeafe;
-  color: #1e40af;
-  border-radius: 0;
-}
-
-/* ===================== BOOKING SUMMARY ===================== */
-.summaryCard {
-  background: white;
-  border-radius: 12px;
-  border: 1px solid #e4e8ee;
-  box-shadow: 0 2px 10px rgba(0,0,0,0.07);
-  padding: 1.75rem;
-  margin-bottom: 1.75rem;
-}
-
-.summaryHeader {
-  margin-bottom: 1.5rem;
-}
-
-.summaryTitle {
-  font-size: 1.25em;
-  font-weight: 800;
-  color: #111;
-  margin: 0 0 4px 0;
-  letter-spacing: -0.01em;
-}
-
-.summarySubtitle {
-  font-size: 0.85em;
-  color: #888;
-  margin: 0;
-}
-
-.summarySection {
-  margin-bottom: 1.1rem;
+/* ===================== SUMMARY ===================== */
+.summarySection + .summarySection {
+  margin-top: 12px;
 }
 
 .summaryLabel {
-  font-size: 0.68em;
-  font-weight: 800;
+  margin-bottom: 2px;
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: #111;
-  margin-bottom: 3px;
+  color: var(--muted);
 }
 
 .summaryValue {
-  font-size: 0.9em;
-  color: #444;
-  line-height: 1.5;
+  font-size: 0.93em;
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 .summaryValueSub {
   font-size: 0.85em;
-  color: #666;
-  margin-top: 1px;
+  color: var(--muted);
 }
 
-.summaryDivider {
-  height: 1px;
-  background: #eaeaea;
-  margin: 1rem 0;
-}
-
+.summaryDivider,
 .summaryDividerThick {
-  height: 2px;
-  background: #e0e0e0;
+  height: 1px;
   margin: 1rem 0;
+  background: var(--border);
 }
 
 .summaryDatesRow {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin: 0.5rem 0;
+  gap: 1rem;
 }
 
 .summaryDurationBlock {
+  flex-shrink: 0;
   text-align: right;
+}
+
+.summaryPriceRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  font-size: 0.9em;
+  color: var(--text-2);
 }
 
 .summaryTotalRow {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  padding: 0.4rem 0;
+  align-items: baseline;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-strong);
 }
 
 .summaryTotalLabel {
-  font-size: 0.85em;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #333;
+  font-size: 0.9em;
+  font-weight: 600;
+  color: var(--text);
 }
 
 .summaryTotalAmount {
   font-size: 1.5em;
-  font-weight: 800;
-  color: #111;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.summaryNote {
+  margin: 0;
+  font-size: 0.85em;
+  color: var(--muted);
+}
+
+.weekendNotice {
+  margin-bottom: 1rem;
 }
 
 .btnProceed {
   width: 100%;
-  padding: 0.95rem;
-  background: #1565c0;
-  color: white;
+  height: 48px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: #fff;
+  font: inherit;
   font-size: 0.95em;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s;
-  letter-spacing: 0.01em;
+  transition: background 0.15s;
 }
 
 .btnProceed:hover:not(:disabled) {
-  background: #0d47a1;
+  background: var(--primary-hover);
 }
 
 .btnProceed:disabled {
-  background: #b0bec5;
+  background: var(--border);
+  color: var(--faint);
   cursor: not-allowed;
 }
 
-.summaryNote {
-  font-size: 11px;
-  color: var(--text-muted);
-  margin: 4px 0 0;
-  line-height: 1.4;
-}
-
-/* keep old names used elsewhere */
-.previewDetails {
-  background: var(--input);
-  border-radius: 8px;
-  padding: 1.5rem;
-  margin-bottom: 1.5rem;
-}
-
-.previewRow {
-  display: flex;
-  justify-content: space-between;
-  padding: 0.75rem 0;
-  font-size: 0.9em;
-  color: var(--text-light);
-}
-
-.previewRow strong {
-  font-weight: 700;
-  color: var(--text);
-}
-
-.previewDivider {
-  height: 1px;
-  background: var(--border);
-}
-
-.previewRowTotal {
-  display: flex;
-  justify-content: space-between;
-  padding: 0.9rem 0 0.25rem;
-  font-size: 1em;
-  color: var(--text);
-}
-
-.previewRowTotal strong {
-  font-weight: 800;
-  font-size: 1.15em;
-  color: #1e40af;
-}
-
+/* Empty state: centred in whatever height the summary column has */
 .noPreview {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 1rem 0.5rem;
   text-align: center;
-  padding: 3rem 2rem;
-  color: var(--text-muted);
+}
+
+.checklist {
+  list-style: none;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.checklist li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  font-size: 0.87em;
+  color: var(--muted);
+}
+
+.checklist li + li {
+  border-top: 1px solid var(--border);
+}
+
+.checkMark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.checkDone {
+  color: var(--text) !important;
+}
+
+.checkDone .checkMark {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .noPreviewIcon {
-  width: 60px;
-  height: 60px;
-  margin: 0 auto 1.2rem;
-  color: #93c5fd;
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 12px;
+  color: var(--faint);
 }
 
 .noPreviewTitle {
-  font-size: 1.05em;
-  font-weight: 700;
+  margin: 0 0 4px;
+  font-size: 1em;
+  font-weight: 600;
   color: var(--text);
-  margin-bottom: 0.5rem;
 }
 
 .noPreviewDesc {
-  font-size: 0.85em;
-  color: var(--text-muted);
-  line-height: 1.6;
   margin: 0;
+  font-size: 0.87em;
+  color: var(--muted);
 }
 
-/* ===================== BUTTONS ===================== */
-.btnConfirm {
-  width: 100%;
-  padding: 1rem;
-  background: linear-gradient(135deg, var(--accent) 0%, #ea580c 100%);
-  color: white;
-  border: none;
-  border-radius: 8px;
-  font-size: 1em;
-  font-weight: 700;
-  cursor: pointer;
-  transition: var(--transition);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  box-shadow: 0 4px 12px rgba(249,115,22,0.3);
-}
-
-.btnConfirm:hover:not(:disabled) {
-  transform: translateY(-3px);
-  box-shadow: 0 8px 20px rgba(249,115,22,0.4);
-}
-
-.btnConfirm:active:not(:disabled) {
-  transform: translateY(-1px);
-}
-
-.btnConfirm:disabled {
-  background: var(--border);
-  color: var(--text-muted);
-  cursor: not-allowed;
-  box-shadow: none;
-}
-
-/* ===================== ERROR ===================== */
+/* ===================== MESSAGES ===================== */
 .errorMessage {
-  padding: 1rem;
-  background: var(--danger-light);
-  border-left: 4px solid var(--danger);
-  border-radius: 8px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius);
+  background: var(--danger-soft);
   color: var(--danger);
-  margin-bottom: 1rem;
-  font-size: 0.9em;
-}
-
-/* ===================== LOADING ===================== */
-.spinner {
-  width: 40px;
-  height: 40px;
-  margin: 2rem auto;
-  border: 3px solid var(--border);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-/* ===================== AVAILABILITY SECTION ===================== */
-.availabilitySection {
-  margin-bottom: 2.5rem;
+  font-size: 0.87em;
 }
 
 /* ===================== RESPONSIVE ===================== */
-@media (max-width: 968px) {
-  .bookingGrid { grid-template-columns: 1fr; }
-  .stickyCard { position: static; }
+@media (max-width: 1024px) {
+  .bookingGrid {
+    grid-template-columns: 1fr;
+  }
 }
 
-@media (max-width: 768px) {
-  .bookingContainer { padding: 1.5rem 1rem; }
-  .bookingHeader { padding: 1.5rem; }
-  .bookingHeader h1 { font-size: 1.5em; }
-  .headerContent { flex-direction: column; align-items: flex-start; gap: 1rem; }
-  .roomGrid { grid-template-columns: 1fr; }
-  .card { padding: 1.5rem; }
-  .durationTabs { flex-direction: column; }
-  .timeSelection { align-items: flex-start; flex-direction: column; }
-  .dateFieldsRow { flex-direction: column; }
-  .dateFieldDivider { 
-    border: none; 
-    border-top: 2px solid var(--border); 
-    padding: 10px 0; 
+@media (max-width: 640px) {
+  .bookingHeader {
+    padding: 1rem;
   }
-  
-  /* ✅ Mobile calendar fix */
-  .calDropdown {
-    left: -1rem;
-    right: -1rem;
+
+  .headerContent {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .bookingHeader h1 {
+    font-size: 1.3em;
+  }
+
+  .headerActions > button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .pageBody {
+    padding: 1rem 1rem 2rem;
+  }
+
+  .bookingGrid {
+    gap: 1rem;
+  }
+
+  .card,
+  .summaryCard {
+    padding: 1.1rem;
+  }
+
+  .card + .card,
+  .availabilitySection {
+    margin-top: 0;
+    margin-bottom: 1rem;
+  }
+
+
+  .roomGrid,
+  .dateRangeRow {
+    grid-template-columns: 1fr;
+  }
+
+  .roomGrid {
+    gap: 1.25rem;
+  }
+
+  .durationTabs {
+    grid-template-columns: 1fr;
+  }
+
+  .calDropdown,
+  .calDropdownEnd {
+    left: 0;
+    right: 0;
     width: auto;
   }
-}
-
-/* ===================== ACCESSIBILITY ===================== */
-*:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
 }

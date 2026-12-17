@@ -69,6 +69,16 @@ const loginLimiter = rateLimit({
   message: "Too many login attempts. Please try again after 15 minutes.",
 });
 
+// Per-IP cap across all emails: loginLimiter is per IP+email, so one IP could
+// otherwise try a common password against unlimited accounts.
+const loginIpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  keyPrefix: "login-ip",
+  includeEmail: false,
+  message: "Too many login attempts from this network. Please try again after 15 minutes.",
+});
+
 const uploadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
@@ -410,7 +420,7 @@ const uploadIdentityCertificate = (req, res, next) =>
 /* =====================================================
    ADMIN LOGIN
 ===================================================== */
-router.post("/admin-login", loginLimiter, requireCaptcha, async (req, res) => {
+router.post("/admin-login", loginIpLimiter, loginLimiter, requireCaptcha, async (req, res) => {
   const { email } = req.body;
   const password = decryptPasswordField(req.body.password, req.body.passwordNonceToken);
 
@@ -436,18 +446,18 @@ router.post("/admin-login", loginLimiter, requireCaptcha, async (req, res) => {
 
     const user = rows[0];
 
-    if (user.role !== "ADMIN") {
-      return res.status(403).json({
-        success: false,
-        msg: "Access denied. Admin privileges required.",
-      });
-    }
-
     const valid = await bcrypt.compare(password, user.password);
     if (!valid) {
       return res.status(400).json({
         success: false,
         msg: "Invalid credentials",
+      });
+    }
+
+    if (user.role !== "ADMIN") {
+      return res.status(403).json({
+        success: false,
+        msg: "Access denied. Admin privileges required.",
       });
     }
 
@@ -728,7 +738,7 @@ router.post("/register", uploadLimiter, uploadIdentityCertificate, validateReque
 /* =====================================================
    USER LOGIN — Blocks PENDING / REJECTED users
 ===================================================== */
-router.post("/login", loginLimiter, requireCaptcha, async (req, res) => {
+router.post("/login", loginIpLimiter, loginLimiter, requireCaptcha, async (req, res) => {
   const { email } = req.body;
   const password = decryptPasswordField(req.body.password, req.body.passwordNonceToken);
   const normalizedEmail = String(email || "").trim().toLowerCase();
@@ -759,7 +769,15 @@ router.post("/login", loginLimiter, requireCaptcha, async (req, res) => {
 
     const user = rows[0];
 
-    //  Check approval status FIRST
+    // Password first: account state is only revealed to someone who knows it.
+    const valid = await bcrypt.compare(password, user.password);
+    if (!valid) {
+      return res.status(400).json({
+        success: false,
+        msg: "Invalid email or password",
+      });
+    }
+
     if (user.approval_status === "PENDING") {
       return res.status(403).json({
         success: false,
@@ -781,14 +799,6 @@ router.post("/login", loginLimiter, requireCaptcha, async (req, res) => {
       return res.status(403).json({
         success: false,
         msg: "Your account has been deactivated. Please contact support.",
-      });
-    }
-
-    const valid = await bcrypt.compare(password, user.password);
-    if (!valid) {
-      return res.status(400).json({
-        success: false,
-        msg: "Invalid email or password",
       });
     }
 

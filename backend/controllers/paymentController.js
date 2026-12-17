@@ -15,6 +15,10 @@ import { getBookingDurationLabel } from "../utils/bookingDuration.js";
 // ─── Constants ────────────────────────────────────────────────────────────────
 const MAX_PAYMENT_RETRIES = 3;
 
+// .env / .env.example name these CCA_*; older docs used CCAVENUE_*. Accept both
+// so a mismatch can't silently break every payment.
+const ccaEnv = (name) => process.env[`CCAVENUE_${name}`] || process.env[`CCA_${name}`];
+
 //  Use CCAVENUE_ENV=production to switch to live gateway; defaults to test
 const CCAVENUE_URL =
   process.env.CCAVENUE_ENV === "production"
@@ -107,6 +111,11 @@ export const initiatePayment = async (req, res) => {
       });
     }
 
+    if (!ccaEnv("MERCHANT_ID") || !ccaEnv("WORKING_KEY") || !ccaEnv("ACCESS_CODE") || !ccaEnv("REDIRECT_URL")) {
+      console.error("Payment initiation blocked: CCAvenue settings (CCA_MERCHANT_ID, CCA_WORKING_KEY, CCA_ACCESS_CODE, CCA_REDIRECT_URL) are missing");
+      return res.status(503).json({ success: false, message: "Online payment is temporarily unavailable. Please try again later." });
+    }
+
     const user    = await User.findByPk(userId);
     // International numbers are stored as "+447911…"; the gateway wants digits only.
     const billingTel = String(user.phone || "").replace(/\D/g, "");
@@ -130,12 +139,12 @@ export const initiatePayment = async (req, res) => {
     });
 
     const params = {
-      merchant_id:      process.env.CCAVENUE_MERCHANT_ID,
+      merchant_id:      ccaEnv("MERCHANT_ID"),
       order_id:         orderId,
       currency:         "INR",
       amount:           amount.toFixed(2),   //Server-computed, not client
-      redirect_url:     process.env.CCAVENUE_REDIRECT_URL,
-      cancel_url:       process.env.CCAVENUE_CANCEL_URL,
+      redirect_url:     ccaEnv("REDIRECT_URL"),
+      cancel_url:       ccaEnv("CANCEL_URL"),
       language:         "EN",
       billing_name:     user.name,
       billing_email:    user.email,
@@ -153,12 +162,12 @@ export const initiatePayment = async (req, res) => {
       merchant_param3:  amount.toFixed(2),
     };
 
-    const encryptedData = encrypt(qs.stringify(params), process.env.CCAVENUE_WORKING_KEY);
+    const encryptedData = encrypt(qs.stringify(params), ccaEnv("WORKING_KEY"));
 
     res.json({
       success:     true,
       encRequest:  encryptedData,
-      accessCode:  process.env.CCAVENUE_ACCESS_CODE,
+      accessCode:  ccaEnv("ACCESS_CODE"),
       paymentUrl:  CCAVENUE_URL,   // Auto-switches prod/sandbox
     });
   } catch (error) {
@@ -179,7 +188,7 @@ export const paymentResponse = async (req, res) => {
       return res.redirect(frontendUrl("/payment-failure", { error: "no_response" }));
     }
 
-    const decrypted    = decrypt(encryptedResponse, process.env.CCAVENUE_WORKING_KEY);
+    const decrypted    = decrypt(encryptedResponse, ccaEnv("WORKING_KEY"));
     const responseData = qs.parse(decrypted);
     const orderId      = responseData.order_id;
 

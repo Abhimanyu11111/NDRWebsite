@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import styles from "../Component/Styles/Login.module.css";
 import { encryptPassword } from "../utils/passwordCrypto.js";
+import useCaptchaAutoRefresh from "../utils/useCaptchaAutoRefresh.js";
 
 function Login() {
   const [email, setEmail] = useState("");
@@ -55,6 +56,8 @@ function Login() {
   useEffect(() => {
     loadCaptcha();
   }, [loadCaptcha]);
+
+  useCaptchaAutoRefresh(captcha, loadCaptcha);
 
   const handleSubmit = async (event) => {
     event.preventDefault();

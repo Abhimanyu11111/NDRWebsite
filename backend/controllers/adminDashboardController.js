@@ -6,7 +6,7 @@ import Notification from "../models/Notification.js";
 import DatasetLock from "../models/DatasetLock.js";
 import RegistrationOtp from "../models/RegistrationOtp.js";
 import { Op } from "sequelize";
-import { sendRegistrationApprovedEmail, sendRegistrationRejectedEmail } from "../src/services/emailService.js";
+import { sendBookingCancellation, sendRegistrationApprovedEmail, sendRegistrationRejectedEmail } from "../src/services/emailService.js";
 import sequelize from "../src/config/db.js";
 import { userLocationSchema } from "../src/config/userLocationSchema.js";
 import fs from "fs";
@@ -582,8 +582,25 @@ export const updateBookingStatus = async (req, res) => {
     });
     if (!booking) return res.status(404).json({ success: false, message: "Booking not found" });
 
+    const previousStatus = booking.status;
     booking.status = status;
     await booking.save();
+
+    // A cancelled or completed booking must not keep its datasets locked.
+    if ((status === "CANCELLED" || status === "COMPLETED") && previousStatus !== status) {
+      await DatasetLock.update(
+        { status: status === "CANCELLED" ? "RELEASED" : "EXPIRED", released_at: new Date() },
+        { where: { booking_id: booking.booking_id, status: "ACTIVE" } }
+      );
+    }
+    if (status === "CANCELLED" && previousStatus !== "CANCELLED" && booking.user?.email) {
+      sendBookingCancellation({
+        email:     booking.user.email,
+        name:      booking.user.name,
+        bookingId: booking.booking_id,
+        room:      booking.room?.title || "",
+      }).catch((e) => console.error("Cancellation email error:", e));
+    }
 
     const startDate = new Date(booking.start_datetime).toLocaleString("en-IN", {
       timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
@@ -615,6 +632,54 @@ export const updateBookingStatus = async (req, res) => {
   }
 };
 
+/** Optional ?from=YYYY-MM-DD&to=YYYY-MM-DD filter on created_at; `to` covers the whole day. */
+const readDateRange = (query) => {
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const { from, to } = query;
+  if (from && !DATE.test(from)) return { error: "from must be a date (YYYY-MM-DD)" };
+  if (to && !DATE.test(to)) return { error: "to must be a date (YYYY-MM-DD)" };
+  if (!from && !to) return {};
+  const where = {};
+  if (from) where[Op.gte] = new Date(`${from}T00:00:00`);
+  if (to) where[Op.lte] = new Date(`${to}T23:59:59.999`);
+  return { where };
+};
+
+/* =====================================================
+   GET /admin/payment-stats
+   Counts and amounts across every payment record.
+===================================================== */
+export const getPaymentStats = async (req, res) => {
+  try {
+    const rows = await Payment.findAll({
+      attributes: [
+        "status",
+        [sequelize.fn("COUNT", sequelize.col("id")), "count"],
+        [sequelize.fn("COALESCE", sequelize.fn("SUM", sequelize.col("amount")), 0), "amount"],
+      ],
+      group: ["status"],
+      raw: true,
+    });
+    const by = Object.fromEntries(rows.map((r) => [r.status, { count: Number(r.count), amount: Number(r.amount) }]));
+    const pick = (s) => by[s] || { count: 0, amount: 0 };
+
+    res.json({
+      success: true,
+      stats: {
+        total:        rows.reduce((n, r) => n + Number(r.count), 0),
+        success:      pick("SUCCESS").count,
+        failed:       pick("FAILED").count,
+        pending:      pick("INITIATED").count,
+        totalRevenue: pick("SUCCESS").amount,
+        failedAmount: pick("FAILED").amount,
+      },
+    });
+  } catch (err) {
+    console.error("Payment stats error:", err);
+    res.status(500).json({ success: false, message: "Failed to fetch payment stats" });
+  }
+};
+
 /* =====================================================
    GET /admin/payments?status=FAILED&limit=10
 ===================================================== */
@@ -630,6 +695,10 @@ export const getAdminPayments = async (req, res) => {
 
     const where = {};
     if (status) where.status = status;
+
+    const range = readDateRange(req.query);
+    if (range.error) return res.status(400).json(validationError(range.error));
+    if (range.where) where.created_at = range.where;
 
     const { count, rows } = await Payment.findAndCountAll({
       where,
@@ -671,7 +740,7 @@ export const getAdminPayments = async (req, res) => {
 
 /* =====================================================
    POST /admin/payments/:order_id/retry
-   Resets a FAILED payment to PENDING so the user can
+   Reopens a FAILED payment (status INITIATED) so the user can
    re-initiate payment from their Account page.
 ===================================================== */
 export const retryPayment = async (req, res) => {
@@ -689,17 +758,40 @@ export const retryPayment = async (req, res) => {
       return res.status(400).json({ success: false, message: "Only FAILED payments can be retried" });
     }
 
-    await payment.update({ status: "PENDING" });
+    // payments.status only allows INITIATED / SUCCESS / FAILED. INITIATED takes the
+    // record out of the failed list; transaction_status records why.
+    await payment.update({ status: "INITIATED", transaction_status: "RETRY_ALLOWED_BY_ADMIN" });
 
     const booking = await Booking.findOne({ where: { booking_id: payment.booking_id } });
     if (booking) {
       await booking.update({ payment_status: "PENDING" });
     }
 
-    res.json({ success: true, message: "Payment reset to PENDING — user can now retry from their account" });
+    res.json({ success: true, message: "Payment reopened — the user can now pay again from their account" });
   } catch (err) {
     console.error("Retry payment error:", err);
     res.status(500).json({ success: false, message: "Failed to retry payment" });
+  }
+};
+
+/* =====================================================
+   PATCH /admin/dataset-locks/:id/release
+   Frees an ACTIVE lock before it expires.
+===================================================== */
+export const releaseDatasetLock = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!isPositiveInt(id)) return res.status(400).json(validationError("id must be a positive integer"));
+
+    const lock = await DatasetLock.findByPk(id);
+    if (!lock) return res.status(404).json({ success: false, message: "Lock not found" });
+    if (lock.status !== "ACTIVE") return res.status(400).json({ success: false, message: "Only active locks can be released" });
+
+    await lock.update({ status: "RELEASED", released_at: new Date() });
+    res.json({ success: true, message: "Dataset lock released" });
+  } catch (err) {
+    console.error("Release dataset lock error:", err);
+    res.status(500).json({ success: false, message: "Failed to release dataset lock" });
   }
 };
 

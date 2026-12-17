@@ -1,5 +1,7 @@
 import sequelize from "../src/config/db.js";
 import { userLocationSchema } from "../src/config/userLocationSchema.js";
+import { clearActiveSession } from "../utils/sessionStore.js";
+import { isPositiveInt, validationError } from "../utils/validators.js";
 
 /**
  * GET ALL USERS (Admin)
@@ -45,6 +47,21 @@ export const updateUserStatus = async (req, res) => {
     const { id } = req.params;
     const { status } = req.body; // expects "Active" or "Inactive"
 
+    if (!isPositiveInt(id)) {
+      return res.status(400).json(validationError("id must be a positive integer"));
+    }
+    if (status !== "Active" && status !== "Inactive") {
+      return res.status(400).json(validationError('status must be "Active" or "Inactive"'));
+    }
+    if (status === "Inactive" && Number(id) === Number(req.user?.id)) {
+      return res.status(400).json({ success: false, message: "You cannot deactivate your own admin account." });
+    }
+
+    const [found] = await sequelize.query("SELECT id, role FROM users WHERE id = ? LIMIT 1", { replacements: [id] });
+    if (found.length === 0) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
     //  Map status string → is_active boolean
     const isActive = status === "Active" ? 1 : 0;
 
@@ -57,6 +74,9 @@ export const updateUserStatus = async (req, res) => {
        WHERE id = ?`,
       { replacements: [isActive, isActive, id] }
     );
+
+    // A deactivated account is signed out at once, not when its token expires.
+    if (!isActive) clearActiveSession(found[0].id, found[0].role || "USER");
 
     res.json({ success: true, message: "User status updated successfully" });
   } catch (error) {

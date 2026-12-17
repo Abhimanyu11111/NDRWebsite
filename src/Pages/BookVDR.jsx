@@ -27,7 +27,7 @@ const MAX_MULTI_DAY_DAYS = 4;
 
 //  License Types
 const LICENSE_TYPES = [
-  { value: "DSG", label: "DSG (Desicion Space Geosciences)" },
+  { value: "DSG", label: "DSG (Decision Space Geosciences)" },
   { value: "PETREL", label: "Petrel" },
   { value: "KINGDOM", label: "Kingdom" },
   { value: "GEOGRAPHIX", label: "GeoGraphix" },
@@ -669,20 +669,20 @@ export default function BookVDR() {
   return (
     <div className={styles.bookingContainer}>
       {/* HEADER */}
-      <div className={styles.bookingHeader}>
+      <header className={styles.bookingHeader}>
         <div className={styles.headerContent}>
           <div className={styles.headerTextGroup}>
-            <div className={styles.headerLogo}>
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <div className={styles.headerLogo} aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
                 <rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>
               </svg>
             </div>
             <div>
-              <h1>Virtual data room booking</h1>
+              <h1>Virtual Data Room Booking</h1>
               <p>
                 {userProfile ? (
-                  <>Welcome, <strong>{userProfile.name}</strong>, select your room and dates</>
+                  <>Welcome back, <strong>{userProfile.name}</strong></>
                 ) : (
                   "Select your room and dates"
                 )}
@@ -692,6 +692,7 @@ export default function BookVDR() {
           <div className={styles.headerActions}>
             <button
               className={styles.btnAccount}
+              type="button"
               onClick={() => (window.location.href = "/account")}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -702,6 +703,7 @@ export default function BookVDR() {
             </button>
             <button
               className={styles.btnLogout}
+              type="button"
               onClick={() => logout()}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -713,8 +715,9 @@ export default function BookVDR() {
             </button>
           </div>
         </div>
-      </div>
+      </header>
 
+      <div className={styles.pageBody}>
       {/* AVAILABILITY CALENDAR */}
       <div className={styles.availabilitySection}>
         <AvailabilityCalendar
@@ -733,18 +736,30 @@ export default function BookVDR() {
         <div>
           {/*  DATE PICKER - Now appears FIRST */}
           <div className={styles.card}>
-            <h3 className={styles.cardTitle}>Select Dates</h3>
-            <p className={styles.cardSubtitle}>
-              Specify the duration for your dedicated virtual space
-            </p>
+            <div className={styles.cardHeader}>
+              <h3 className={styles.cardTitle}>Booking details</h3>
+              <p className={styles.cardSubtitle}>
+                Two quick steps: pick your dates, then the room and blocks.
+              </p>
+            </div>
+
+            <div className={styles.stepHeading}>
+              <span className={styles.stepNum} aria-hidden="true">1</span>
+              <div>
+                <h4 className={styles.stepTitle}>Dates</h4>
+                <p className={styles.stepSubtitle}>Choose how long you need the room, then pick your dates.</p>
+              </div>
+            </div>
 
             <div className={styles.formGroup}>
-              <label className={styles.sectionLabel}>BOOKING DURATION</label>
-              <div className={styles.durationTabs}>
+              <span className={styles.sectionLabel} id="booking-duration-label">Booking duration</span>
+              <div className={styles.durationTabs} role="radiogroup" aria-labelledby="booking-duration-label">
                 {BOOKING_DURATIONS.map((option) => (
                   <button
                     key={option.value}
                     type="button"
+                    role="radio"
+                    aria-checked={durationType === option.value}
                     className={`${styles.durationTab} ${durationType === option.value ? styles.durationTabActive : ""}`}
                     onClick={() => handleDurationChange(option.value)}
                   >
@@ -756,48 +771,57 @@ export default function BookVDR() {
             </div>
 
             <div className={styles.formGroup}>
-              <label className={styles.sectionLabel}>
-                {durationType === "EIGHT_HOUR" ? "BOOKING DATE & TIME" : "DATE RANGE"}
-              </label>
               <div className={styles.dateRangeRow} ref={calRef}>
-                <span className={styles.fromToText}>{durationType === "EIGHT_HOUR" ? "Date" : "From"}</span>
-                <div
-                  className={`${styles.dateRangeInput} ${calOpen && selectingFor === "checkin" ? styles.dateRangeInputActive : ""}`}
-                  onClick={(e) => openCal("checkin", e)}
-                >
-                  <span className={startDate ? styles.dateRangeValue : styles.dateRangePlaceholder}>
-                    {startDate ? formatDisplay(startDate) : "Select Date"}
-                  </span>
-                  <svg className={styles.calIconSvg} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-                    <line x1="16" y1="2" x2="16" y2="6"/>
-                    <line x1="8" y1="2" x2="8" y2="6"/>
-                    <line x1="3" y1="10" x2="21" y2="10"/>
-                  </svg>
+                <div>
+                  <span className={styles.fieldLabel}>{durationType === "EIGHT_HOUR" ? "Date" : "Start date"}</span>
+                  <button
+                    type="button"
+                    className={`${styles.dateRangeInput} ${calOpen && selectingFor === "checkin" ? styles.dateRangeInputActive : ""}`}
+                    onClick={(e) => openCal("checkin", e)}
+                    aria-haspopup="dialog"
+                    aria-expanded={calOpen && selectingFor === "checkin"}
+                  >
+                    <span className={startDate ? styles.dateRangeValue : styles.dateRangePlaceholder}>
+                      {startDate ? formatDisplay(startDate) : "Select date"}
+                    </span>
+                    <svg className={styles.calIconSvg} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                      <line x1="16" y1="2" x2="16" y2="6"/>
+                      <line x1="8" y1="2" x2="8" y2="6"/>
+                      <line x1="3" y1="10" x2="21" y2="10"/>
+                    </svg>
+                  </button>
                 </div>
-                <span className={styles.fromToText}>{durationType === "EIGHT_HOUR" ? "Ends" : "To"}</span>
-                <div
-                  className={`${styles.dateRangeInput} ${durationType === "MULTI_DAY" && calOpen && selectingFor === "checkout" ? styles.dateRangeInputActive : ""} ${durationType === "EIGHT_HOUR" ? styles.dateRangeInputReadonly : ""}`}
-                  onClick={(e) => { if (durationType === "MULTI_DAY" && startDate) openCal("checkout", e); }}
-                >
-                  <span className={(durationType === "EIGHT_HOUR" ? bookingWindow : endDate) ? styles.dateRangeValue : styles.dateRangePlaceholder}>
-                    {durationType === "EIGHT_HOUR"
-                      ? bookingWindow
-                        ? `${formatIndiaDate(bookingWindow.end)} ${formatIndiaTime(bookingWindow.end)}`
-                        : "Auto-calculated"
-                      : endDate ? formatDisplay(endDate) : "Select Date"}
-                  </span>
-                  <svg className={styles.calIconSvg} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-                    <line x1="16" y1="2" x2="16" y2="6"/>
-                    <line x1="8" y1="2" x2="8" y2="6"/>
-                    <line x1="3" y1="10" x2="21" y2="10"/>
-                  </svg>
+                <div>
+                  <span className={styles.fieldLabel}>{durationType === "EIGHT_HOUR" ? "Access ends" : "End date"}</span>
+                  <button
+                    type="button"
+                    className={`${styles.dateRangeInput} ${durationType === "MULTI_DAY" && calOpen && selectingFor === "checkout" ? styles.dateRangeInputActive : ""} ${durationType === "EIGHT_HOUR" ? styles.dateRangeInputReadonly : ""}`}
+                    onClick={(e) => openCal("checkout", e)}
+                    disabled={durationType === "EIGHT_HOUR" || !startDate}
+                    title={durationType === "MULTI_DAY" && !startDate ? "Pick a start date first" : undefined}
+                    aria-haspopup="dialog"
+                    aria-expanded={durationType === "MULTI_DAY" && calOpen && selectingFor === "checkout"}
+                  >
+                    <span className={(durationType === "EIGHT_HOUR" ? bookingWindow : endDate) ? styles.dateRangeValue : styles.dateRangePlaceholder}>
+                      {durationType === "EIGHT_HOUR"
+                        ? bookingWindow
+                          ? `${formatIndiaDate(bookingWindow.end)}, ${formatIndiaTime(bookingWindow.end)}`
+                          : "Set automatically"
+                        : endDate ? formatDisplay(endDate) : "Select date"}
+                    </span>
+                    <svg className={styles.calIconSvg} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                      <line x1="16" y1="2" x2="16" y2="6"/>
+                      <line x1="8" y1="2" x2="8" y2="6"/>
+                      <line x1="3" y1="10" x2="21" y2="10"/>
+                    </svg>
+                  </button>
                 </div>
 
                 {calOpen && (
                   <div
-                    className={styles.calDropdown}
+                    className={`${styles.calDropdown} ${durationType === "MULTI_DAY" && selectingFor === "checkout" ? styles.calDropdownEnd : ""}`}
                     ref={calDropdownRef}
                     onClick={(e) => e.stopPropagation()}
                   >
@@ -827,7 +851,7 @@ export default function BookVDR() {
 
               {durationType === "EIGHT_HOUR" && (
                 <div className={styles.timeSelection}>
-                  <label htmlFor="eight-hour-start">Start time (IST)</label>
+                  <label htmlFor="eight-hour-start" className={styles.fieldLabel}>Start time (IST)</label>
                   <input
                     id="eight-hour-start"
                     type="time"
@@ -849,7 +873,7 @@ export default function BookVDR() {
 
             {/* Duration info */}
             {bookingWindow && (
-              <div className={styles.durationInfo}>
+              <div className={`${styles.durationInfo} ${isDateRangeBlocked ? styles.durationInfoBlocked : ""}`}>
                 <strong>
                   {durationType === "EIGHT_HOUR"
                     ? "8 Hours"
@@ -859,26 +883,30 @@ export default function BookVDR() {
                   ? formatSummaryDates()
                   : `${formatFull(startDate)} 00:00 → ${formatFull(endDate)} 23:59 IST`}
                 {isDateRangeBlocked && (
-                  <span className={styles.blockedWarning}> &nbsp;⚠️ This overlaps with an existing booking</span>
+                  <span className={styles.blockedWarning}>This overlaps an existing booking for this room. Choose other dates or another room.</span>
                 )}
               </div>
             )}
-          </div>
 
-          {/* ROOM + DETAILS */}
-          <div className={styles.card}>
-            <h3 className={styles.cardTitle}>Select Room</h3>
-            <p className={styles.cardSubtitle}>Configure Your environment based on regulatory needs</p>
+            {/* ROOM + DETAILS */}
+            <div className={`${styles.stepHeading} ${styles.stepHeadingNext}`}>
+              <span className={styles.stepNum} aria-hidden="true">2</span>
+              <div>
+                <h4 className={styles.stepTitle}>Room &amp; blocks</h4>
+                <p className={styles.stepSubtitle}>Choose the room, the type of data room and the blocks you need.</p>
+              </div>
+            </div>
 
             <div className={styles.roomGrid}>
               <div className={styles.formGroup}>
-                <label>ROOM</label>
+                <label htmlFor="booking-room">Room</label>
                 <select
+                  id="booking-room"
                   className={styles.formSelect}
                   value={roomId}
                   onChange={(e) => setRoomId(e.target.value)}
                 >
-                  <option value="" disabled>Select specific room....</option>
+                  <option value="" disabled>Select a room</option>
                   {rooms.map((r) => (
                     <option key={r.id} value={String(r.id)}>{r.title}</option>
                   ))}
@@ -886,14 +914,15 @@ export default function BookVDR() {
               </div>
 
               <div className={styles.formGroup}>
-                <label>TYPE OF THE DATA ROOM <span className={styles.required}>*</span></label>
+                <label htmlFor="booking-room-type">Data room type <span className={styles.required}>*</span></label>
                 <select
+                  id="booking-room-type"
                   className={styles.formSelect}
                   value={roomType}
                   onChange={(e) => setRoomType(e.target.value)}
                   required
                 >
-                  <option value="" disabled>Select specific room....</option>
+                  <option value="" disabled>Select a data room type</option>
                   {ROOM_TYPES.map((rt) => (
                     <option key={rt.value} value={rt.value}>{rt.label}</option>
                   ))}
@@ -903,7 +932,7 @@ export default function BookVDR() {
 
             {/* Designated Block/Area */}
             <div className={styles.formGroup}>
-              <label>DESIGNATED BLOCK/AREA</label>
+              <span className={styles.fieldLabel}>Designated block / area</span>
               <SearchableBlockDropdown
                 value={blockNames}
                 onChange={(selected) => setBlockNames(selected)}
@@ -913,7 +942,7 @@ export default function BookVDR() {
         </div>
 
         {/* RIGHT — SUMMARY */}
-        <div className={styles.stickyCard}>
+        <div className={styles.summaryColumn}>
           <div className={styles.summaryCard}>
             <div className={styles.summaryHeader}>
               <h3 className={styles.summaryTitle}>Booking Summary</h3>
@@ -924,7 +953,7 @@ export default function BookVDR() {
               <>
                 {/* ROOM INFO */}
                 <div className={styles.summarySection}>
-                  <div className={styles.summaryLabel}>Room Info</div>
+                  <div className={styles.summaryLabel}>Room</div>
                   <div className={styles.summaryValue}>{selectedRoom?.title}</div>
                   {roomType && (
                     <div className={styles.summaryValueSub}>
@@ -969,6 +998,8 @@ export default function BookVDR() {
                   </div>
                 </div>
 
+                {/* Footer: price, notices and the button stay together at the bottom */}
+                <div className={styles.summaryFooter}>
                 <div className={styles.summaryDividerThick} />
 
                 {/* PRICE (from the server – this is exactly what will be charged) */}
@@ -997,9 +1028,9 @@ export default function BookVDR() {
 
                 {/* Weekend notice – required by the server when the range includes a weekend */}
                 {needsWeekendNotice && (
-                  <div className={styles.formGroup} style={{ marginTop: "1rem" }}>
+                  <div className={`${styles.formGroup} ${styles.weekendNotice}`}>
                     <label htmlFor="weekend-notice">
-                      Weekend Notice <span className={styles.required}>*</span>
+                      Weekend notice <span className={styles.required}>*</span>
                     </label>
                     <textarea
                       id="weekend-notice"
@@ -1033,12 +1064,13 @@ export default function BookVDR() {
                     ? "Processing..."
                     : weekendNoticeMissing
                       ? "Add weekend notice to continue"
-                      : "Proceed to Payment →"}
+                      : "Proceed to payment"}
                 </button>
+                </div>
               </>
             ) : (
               <div className={styles.noPreview}>
-                <svg className={styles.noPreviewIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <svg className={styles.noPreviewIcon} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
                   <line x1="16" y1="2" x2="16" y2="6"/>
                   <line x1="8" y1="2" x2="8" y2="6"/>
@@ -1050,13 +1082,30 @@ export default function BookVDR() {
                 <p className={styles.noPreviewDesc}>
                   {isDateRangeBlocked
                     ? "Selected dates overlap with an existing booking. Please choose different dates or another room."
-                    : "Select dates and room type to see your detailed booking summary and estimate costs."}
+                    : "Pick your dates and room to see the price and booking details here."}
                 </p>
+                {!isDateRangeBlocked && (
+                  <ul className={styles.checklist}>
+                    {[
+                      ["Dates", Boolean(bookingWindow)],
+                      ["Room", Boolean(roomId)],
+                      ["Data room type", Boolean(roomType)],
+                      ["Block / area (optional)", blockNames.length > 0],
+                    ].map(([label, done]) => (
+                      <li key={label} className={done ? styles.checkDone : undefined}>
+                        <span className={styles.checkMark} aria-hidden="true">{done ? "✓" : ""}</span>
+                        {label}
+                        <span className={styles.srOnly}>{done ? " (done)" : " (pending)"}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {error && <p className={styles.errorMessage}>{error}</p>}
               </div>
             )}
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

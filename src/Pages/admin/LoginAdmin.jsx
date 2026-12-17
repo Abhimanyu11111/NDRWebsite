@@ -13,6 +13,7 @@ import {
 import api from "../../api/axiosClient";
 import styles from "../../Component/Styles/AdminLogin.module.css";
 import { encryptPassword } from "../../utils/passwordCrypto.js";
+import useCaptchaAutoRefresh from "../../utils/useCaptchaAutoRefresh.js";
 
 export default function LoginAdmin() {
   const [email, setEmail] = useState("");
@@ -41,6 +42,8 @@ export default function LoginAdmin() {
   useEffect(() => {
     loadCaptcha();
   }, [loadCaptcha]);
+
+  useCaptchaAutoRefresh(captcha, loadCaptcha);
 
   const handleLogin = async (event) => {
     event.preventDefault();

@@ -3,25 +3,16 @@ import axios from "axios";
 import { Link, useNavigate } from "react-router-dom";
 import {
   AlertCircle,
-  Building2,
   Check,
   CheckCircle2,
   ChevronDown,
+  Circle,
   Eye,
   EyeOff,
-  FileUp,
-  Globe,
-  Hash,
-  LockKeyhole,
-  Mail,
-  Map,
-  MapPin,
-  Phone,
+  FileText,
   RefreshCw,
-  Send,
   Upload,
-  User,
-  UsersRound,
+  X,
 } from "lucide-react";
 import styles from "../Component/Styles/Register.module.css";
 import { encryptPassword } from "../utils/passwordCrypto.js";
@@ -50,29 +41,41 @@ const BLOCKED_DOMAINS = [
   "zohomail.com", "mail.com", "gmx.com", "inbox.com", "yandex.com",
 ];
 
-function Field({ label, required, icon: Icon, children, className = "" }) {
+function Field({ label, required, hint, htmlFor, children, className = "" }) {
   return (
     <div className={`${styles.field} ${className}`}>
-      <label className={styles.label}>
-        {label}{required && <span aria-hidden="true">*</span>}
+      <label className={styles.label} htmlFor={htmlFor}>
+        {label}{required && <span className={styles.req} aria-hidden="true">*</span>}
       </label>
-      <div className={styles.control}>
-        {Icon && <Icon className={styles.controlIcon} size={17} aria-hidden="true" />}
-        {children}
-      </div>
+      {children}
+      {hint && <p className={styles.hint}>{hint}</p>}
     </div>
   );
 }
 
-function SectionTitle({ icon: Icon, children }) {
+function Section({ id, step, title, description, children }) {
   return (
-    <div className={styles.sectionTitle}>
-      <span className={styles.sectionIcon}>{Icon && <Icon size={17} aria-hidden="true" />}</span>
-      <h2>{children}</h2>
-      <span className={styles.sectionLine} />
-    </div>
+    <section className={styles.card} id={id} aria-labelledby={`${id}-title`}>
+      <header className={styles.cardHead}>
+        <p className={styles.eyebrow}>Step {step} of 4</p>
+        <h2 id={`${id}-title`}>{title}</h2>
+        {description && <p className={styles.cardDesc}>{description}</p>}
+      </header>
+      {children}
+    </section>
   );
 }
+
+const PASSWORD_RULES = [
+  { label: "At least 12 characters", test: (v) => v.length >= 12 },
+  { label: "One uppercase letter", test: (v) => /[A-Z]/.test(v) },
+  { label: "One lowercase letter", test: (v) => /[a-z]/.test(v) },
+  { label: "One number", test: (v) => /\d/.test(v) },
+  { label: "One special character", test: (v) => /[^A-Za-z\d]/.test(v) },
+];
+
+const formatFileSize = (bytes) =>
+  bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
 function Register() {
   const [formData, setFormData] = useState(initialFormData);
@@ -87,7 +90,10 @@ function Register() {
   const [verifiedEmail, setVerifiedEmail] = useState("");
   const [emailVerificationToken, setEmailVerificationToken] = useState("");
   const [notice, setNotice] = useState("");
+  const [dragActive, setDragActive] = useState(false);
+  const [activeStep, setActiveStep] = useState("step-email");
   const fileInputRef = useRef(null);
+  const messageRef = useRef(null);
   const navigate = useNavigate();
 
   const normalizedEmail = formData.email.trim().toLowerCase();
@@ -105,18 +111,61 @@ function Register() {
     return () => window.clearInterval(timer);
   }, [resendCountdown]);
 
+  useEffect(() => {
+    if (error) messageRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [error]);
+
+  useEffect(() => {
+    const ids = ["step-email", "step-account", "step-org", "step-doc"];
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]) setActiveStep(visible[0].target.id);
+      },
+      { rootMargin: "-80px 0px -55% 0px" },
+    );
+    ids.forEach((id) => {
+      const node = document.getElementById(id);
+      if (node) observer.observe(node);
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  const setCertificate = (file) => {
+    if (file && !/\.(pdf|jpe?g|png)$/i.test(file.name)) {
+      setFormData((current) => ({ ...current, identity_certificate: null }));
+      setError("Identity certificate must be a PDF, PNG or JPG file.");
+      return false;
+    }
+    if (file && file.size > 5 * 1024 * 1024) {
+      setFormData((current) => ({ ...current, identity_certificate: null }));
+      setError("Identity certificate must be smaller than 5 MB.");
+      return false;
+    }
+    setFormData((current) => ({ ...current, identity_certificate: file }));
+    setError("");
+    return true;
+  };
+
+  const removeCertificate = () => {
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    setFormData((current) => ({ ...current, identity_certificate: null }));
+  };
+
+  const handleDrop = (event) => {
+    event.preventDefault();
+    setDragActive(false);
+    const file = event.dataTransfer?.files?.[0];
+    if (file) setCertificate(file);
+  };
+
   const handleChange = (event) => {
     const { name, value, files } = event.target;
 
     if (name === "identity_certificate") {
-      const file = files?.[0] || null;
-      if (file && file.size > 5 * 1024 * 1024) {
-        event.target.value = "";
-        setFormData((current) => ({ ...current, identity_certificate: null }));
-        setError("Identity certificate must be smaller than 5 MB.");
-        return;
-      }
-      setFormData((current) => ({ ...current, identity_certificate: file }));
+      if (!setCertificate(files?.[0] || null)) event.target.value = "";
+      return;
     } else {
       setFormData((current) => ({ ...current, [name]: value }));
       if (name === "email") {
@@ -226,6 +275,11 @@ function Register() {
       return;
     }
 
+    if (!formData.identity_certificate) {
+      setError("Please upload your identity certificate (PDF, PNG or JPG, max 5 MB).");
+      return;
+    }
+
     setLoading(true);
     try {
       const { ciphertext, nonceToken } = await encryptPassword(formData.password);
@@ -267,184 +321,307 @@ function Register() {
     }
   };
 
+  const phoneDigits = formData.phone.replace(/\D/g, "");
+  const phoneValid = isIndia
+    ? /^[6-9]\d{9}$/.test(phoneDigits)
+    : phoneDigits.length >= 4 && phoneDigits.length <= 15;
+  const passwordChecks = PASSWORD_RULES.map((rule) => ({ ...rule, ok: rule.test(formData.password) }));
+  const accountDone = Boolean(formData.name.trim()) && phoneValid && isStrongPassword(formData.password);
+  const orgDone = Boolean(formData.company.trim() && formData.id_proof_type && formData.id_proof_number.trim());
+  const docDone = Boolean(formData.identity_certificate);
+  const steps = [
+    { id: "step-email", label: "Verify email", done: emailVerified },
+    { id: "step-account", label: "Account details", done: accountDone },
+    { id: "step-org", label: "Organisation", done: orgDone },
+    { id: "step-doc", label: "Identity document", done: docDone },
+  ];
+  const completedSteps = steps.filter((step) => step.done).length;
+  const certificate = formData.identity_certificate;
+
+  const goToStep = (id) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   return (
-    <main className={styles.page}>
-      <div className={styles.container}>
-        <header className={styles.pageHeader}>
-          <span className={styles.brandIcon}><Building2 size={24} aria-hidden="true" /></span>
-          <h1>Organization Registration</h1>
-          <p>Please fill in your details to register.</p>
-        </header>
+    <div className={styles.page}>
+      <header className={styles.topbar}>
+        <Link to="/login" className={styles.brand}>
+          <img src="/apple-touch-icon.png" alt="Emblem of India" className={styles.emblem} />
+          <span className={styles.brandText}>
+            <strong>National Data Repository</strong>
+            <span>Directorate General of Hydrocarbons</span>
+          </span>
+        </Link>
+        <div className={styles.topbarRight}>
+          <span className={styles.topbarHint}>Already have an account?</span>
+          <Link to="/login" className={styles.outlineButton}>Sign in</Link>
+        </div>
+      </header>
 
-        {success && (
-          <div className={`${styles.message} ${styles.success}`} role="status">
-            <CheckCircle2 size={18} />
-            <span>Registration submitted successfully. Your account is pending admin approval. Redirecting to login...</span>
-          </div>
-        )}
-
-        {error && (
-          <div className={`${styles.message} ${styles.error}`} role="alert">
-            <AlertCircle size={18} />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {notice && !success && (
-          <div className={`${styles.message} ${styles.success}`} role="status">
-            <CheckCircle2 size={18} />
-            <span>{notice}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} autoComplete="off">
-          <section className={styles.section}>
-            <SectionTitle icon={User}>Personal Information</SectionTitle>
-
-            <div className={styles.twoColumns}>
-              <Field label="Full Name" required icon={User}>
-                <input name="name" value={formData.name} placeholder="Enter your full name" onChange={handleChange} required />
-              </Field>
-              <Field label="Email Address" required icon={Mail}>
-                <input type="email" name="email" value={formData.email} placeholder="your.email@example.com" onChange={handleChange} required />
-              </Field>
-              <Field label="Country" required icon={Globe}>
-                <select name="country" value={formData.country} onChange={handleChange} required autoComplete="country-name">
-                  {COUNTRIES.map((c) => (
-                    <option key={c.name} value={c.name}>{c.name}</option>
-                  ))}
-                </select>
-                <ChevronDown className={styles.selectArrow} size={16} aria-hidden="true" />
-              </Field>
-              <Field label="Phone Number" required icon={Phone}>
-                <span className={styles.phonePrefix}>+{selectedCountry.dial}</span>
-                {isIndia ? (
-                  <input className={styles.phoneInput} name="phone" value={formData.phone} placeholder="XXXXX XXXXX" onChange={handleChange} inputMode="numeric" pattern="[6-9][0-9]{9}" maxLength={10} required />
-                ) : (
-                  <input className={styles.phoneInput} name="phone" value={formData.phone} placeholder="Phone number" onChange={handleChange} inputMode="tel" maxLength={20} required />
-                )}
-              </Field>
-              <Field label="Password" required icon={LockKeyhole}>
-                <input type={showPassword ? "text" : "password"} name="password" value={formData.password} placeholder="Create a strong password" onChange={handleChange} minLength={12} required />
-                <button className={styles.passwordToggle} type="button" onClick={() => setShowPassword((shown) => !shown)} aria-label={showPassword ? "Hide password" : "Show password"}>
-                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+      <div className={styles.layout}>
+        <nav className={styles.stepNav} aria-label="Registration steps">
+          <p className={styles.navTitle}>Registration</p>
+          <p className={styles.navMeta}>{completedSteps} of {steps.length} completed</p>
+          <ol>
+            {steps.map((step, index) => (
+              <li key={step.id}>
+                <button
+                  type="button"
+                  className={`${styles.navItem} ${activeStep === step.id ? styles.navActive : ""}`}
+                  onClick={() => goToStep(step.id)}
+                  aria-current={activeStep === step.id ? "step" : undefined}
+                >
+                  <span className={`${styles.navIcon} ${step.done ? styles.navIconDone : ""}`}>
+                    {step.done ? <Check size={12} strokeWidth={3} aria-hidden="true" /> : index + 1}
+                  </span>
+                  <span className={styles.navLabel}>
+                    {step.label}
+                    <small>{step.done ? "Completed" : "Required"}</small>
+                  </span>
                 </button>
-              </Field>
-            </div>
+              </li>
+            ))}
+          </ol>
+        </nav>
 
-            <div className={`${styles.otpPanel} ${emailVerified ? styles.otpVerified : ""}`}>
-              <div className={styles.otpPanelText}>
-                <strong>{emailVerified ? "Official email verified" : "Verify your official email"}</strong>
-                <span>
-                  {emailVerified
-                    ? normalizedEmail
-                    : "We will send a single-use 6 digit OTP valid for 30 minutes."}
-                </span>
+        <main className={styles.main}>
+          <div className={styles.pageTitle}>
+            <h1>Create an organisation account</h1>
+            <p>Register your organisation to book Virtual Data Room sessions. An NDR administrator reviews every application before access is granted.</p>
+          </div>
+
+          <div ref={messageRef}>
+            {success && (
+              <div className={`${styles.messageBar} ${styles.success}`} role="status">
+                <CheckCircle2 size={18} aria-hidden="true" />
+                <span><strong>Registration submitted.</strong> Your account is pending admin approval. Redirecting to sign in...</span>
               </div>
+            )}
+            {error && (
+              <div className={`${styles.messageBar} ${styles.error}`} role="alert">
+                <AlertCircle size={18} aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+            )}
+          </div>
 
-              {!otpSent && !emailVerified && (
-                <button className={styles.otpAction} type="button" onClick={sendOtp} disabled={otpLoading || !normalizedEmail}>
-                  {otpLoading ? <span className={styles.smallSpinner} /> : <Send size={16} />}
-                  {otpLoading ? "Sending..." : "Send OTP"}
+          <form onSubmit={handleSubmit} className={styles.form}>
+            <Section
+              id="step-email"
+              step={1}
+              title="Verify your official email"
+              description="Use your organisation's email address. Personal addresses such as Gmail, Yahoo or Outlook are not accepted."
+            >
+              <Field label="Official email address" required htmlFor="reg-email">
+                <div className={styles.inlineRow}>
+                  <div className={styles.inputWrap}>
+                    <input
+                      id="reg-email"
+                      className={`${styles.input} ${emailVerified ? styles.inputVerified : ""}`}
+                      type="email"
+                      name="email"
+                      value={formData.email}
+                      placeholder="name@organisation.com"
+                      onChange={handleChange}
+                      autoComplete="email"
+                      readOnly={emailVerified}
+                      required
+                    />
+                    {emailVerified && (
+                      <span className={styles.verifiedTag}><CheckCircle2 size={14} aria-hidden="true" />Verified</span>
+                    )}
+                  </div>
+                  {!otpSent && !emailVerified && (
+                    <button className={styles.primaryButton} type="button" onClick={sendOtp} disabled={otpLoading || !normalizedEmail}>
+                      {otpLoading && <span className={styles.spinner} />}
+                      {otpLoading ? "Sending..." : "Send code"}
+                    </button>
+                  )}
+                </div>
+              </Field>
+
+              {emailVerified && (
+                <button type="button" className={styles.linkButton} onClick={() => handleChange({ target: { name: "email", value: "" } })}>
+                  Use a different email
                 </button>
               )}
 
               {otpSent && !emailVerified && (
-                <div className={styles.otpControls}>
-                  <input
-                    className={styles.otpInput}
-                    type="text"
-                    value={otp}
-                    onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))}
-                    placeholder="Enter 6 digit OTP"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    aria-label="Email verification OTP"
-                  />
-                  <button className={styles.otpAction} type="button" onClick={verifyOtp} disabled={otpLoading || otp.length !== 6}>
-                    {otpLoading ? <span className={styles.smallSpinner} /> : <Check size={16} />}
-                    Verify OTP
-                  </button>
-                  <button className={styles.resendButton} type="button" onClick={sendOtp} disabled={otpLoading || resendCountdown > 0}>
-                    <RefreshCw size={14} />
-                    {resendCountdown > 0 ? `Resend in ${resendCountdown}s` : "Resend OTP"}
-                  </button>
+                <div className={styles.otpPanel}>
+                  <p className={styles.otpLead}>
+                    {notice || `We sent a 6 digit code to ${normalizedEmail}. It is valid for 30 minutes.`}
+                  </p>
+                  <label className={styles.label} htmlFor="reg-otp">Verification code</label>
+                  <div className={styles.inlineRow}>
+                    <input
+                      id="reg-otp"
+                      className={`${styles.input} ${styles.otpInput}`}
+                      type="text"
+                      value={otp}
+                      onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          if (otp.length === 6) verifyOtp();
+                        }
+                      }}
+                      placeholder="000000"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                    />
+                    <button className={styles.primaryButton} type="button" onClick={verifyOtp} disabled={otpLoading || otp.length !== 6}>
+                      {otpLoading && <span className={styles.spinner} />}
+                      Verify
+                    </button>
+                    <button className={styles.subtleButton} type="button" onClick={sendOtp} disabled={otpLoading || resendCountdown > 0}>
+                      <RefreshCw size={14} aria-hidden="true" />
+                      {resendCountdown > 0 ? `Resend code in ${resendCountdown}s` : "Resend code"}
+                    </button>
+                  </div>
                 </div>
               )}
+            </Section>
 
-              {emailVerified && <CheckCircle2 className={styles.verifiedIcon} size={24} aria-hidden="true" />}
-            </div>
-          </section>
-
-          <section className={styles.section}>
-            <SectionTitle icon={Building2}>Address &amp; Organization Details</SectionTitle>
-
-            <div className={styles.twoColumns}>
-              <Field label="Street Address" icon={MapPin}>
-                <input name="address" value={formData.address} placeholder="House/Flat No., Street Name" onChange={handleChange} />
-              </Field>
-              <Field label="Company / Organisation Name" required icon={Building2}>
-                <input name="company" value={formData.company} placeholder="Enter your company or organisation name" onChange={handleChange} required />
-              </Field>
-            </div>
-
-            <div className={styles.threeColumns}>
-              <Field label="City" icon={Building2}>
-                <input name="city" value={formData.city} placeholder="Enter city" onChange={handleChange} />
-              </Field>
-              <Field label={isIndia ? "State" : "State / Province / Region"} icon={Map}>
-                <input name="state" value={formData.state} placeholder={isIndia ? "Enter state" : "Enter state, province or region"} onChange={handleChange} />
-              </Field>
-              {isIndia ? (
-                <Field label="Pincode" icon={Hash}>
-                  <input name="pincode" value={formData.pincode} placeholder="6-digit pincode" onChange={handleChange} inputMode="numeric" pattern="[0-9]{6}" maxLength={6} />
+            <Section id="step-account" step={2} title="Account details" description="The person who will manage bookings for this organisation.">
+              <div className={styles.grid2}>
+                <Field label="Full name" required htmlFor="reg-name">
+                  <input id="reg-name" className={styles.input} name="name" value={formData.name} onChange={handleChange} autoComplete="name" required />
                 </Field>
+                <Field label="Country or region" required htmlFor="reg-country">
+                  <div className={styles.selectWrap}>
+                    <select id="reg-country" data-custom-arrow className={styles.input} name="country" value={formData.country} onChange={handleChange} required autoComplete="country-name">
+                      {COUNTRIES.map((c) => (
+                        <option key={c.name} value={c.name}>{c.name}</option>
+                      ))}
+                    </select>
+                    <ChevronDown className={styles.selectArrow} size={16} aria-hidden="true" />
+                  </div>
+                </Field>
+                <Field label="Mobile number" required htmlFor="reg-phone" hint={isIndia ? "10 digit mobile number" : undefined}>
+                  <div className={styles.phoneGroup}>
+                    <span className={styles.dialCode}>+{selectedCountry.dial}</span>
+                    {isIndia ? (
+                      <input id="reg-phone" className={styles.input} type="tel" name="phone" value={formData.phone} onChange={handleChange} inputMode="numeric" autoComplete="tel-national" pattern="[6-9][0-9]{9}" maxLength={10} required />
+                    ) : (
+                      <input id="reg-phone" className={styles.input} type="tel" name="phone" value={formData.phone} onChange={handleChange} inputMode="tel" autoComplete="tel-national" maxLength={20} required />
+                    )}
+                  </div>
+                </Field>
+                <Field label="Password" required htmlFor="reg-password">
+                  <div className={styles.inputWrap}>
+                    <input id="reg-password" className={`${styles.input} ${styles.passwordInput}`} type={showPassword ? "text" : "password"} name="password" value={formData.password} onChange={handleChange} autoComplete="new-password" minLength={12} required aria-describedby="password-rules" />
+                    <button className={styles.passwordToggle} type="button" onClick={() => setShowPassword((shown) => !shown)} aria-label={showPassword ? "Hide password" : "Show password"}>
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                  <ul className={styles.ruleList} id="password-rules" aria-label="Password requirements">
+                    {passwordChecks.map((rule) => (
+                      <li key={rule.label} className={rule.ok ? styles.ruleOk : ""}>
+                        {rule.ok ? <CheckCircle2 size={14} aria-hidden="true" /> : <Circle size={14} aria-hidden="true" />}
+                        {rule.label}
+                      </li>
+                    ))}
+                  </ul>
+                </Field>
+              </div>
+            </Section>
+
+            <Section id="step-org" step={3} title="Organisation details" description="These details must match your registration or GST documents.">
+              <div className={styles.grid2}>
+                <Field label="Company or organisation name" required htmlFor="reg-company" className={styles.full}>
+                  <input id="reg-company" className={styles.input} name="company" value={formData.company} onChange={handleChange} autoComplete="organization" required />
+                </Field>
+                <Field label="Organisation type" required htmlFor="reg-type">
+                  <div className={styles.selectWrap}>
+                    <select id="reg-type" data-custom-arrow className={styles.input} name="id_proof_type" value={formData.id_proof_type} onChange={handleChange} required>
+                      <option value="">Select</option>
+                      <option>Educational Institute</option>
+                      <option>MSME</option>
+                      <option>E&amp;P Organization</option>
+                      <option>Service Provider</option>
+                      <option>Investor</option>
+                      <option>Others</option>
+                    </select>
+                    <ChevronDown className={styles.selectArrow} size={16} aria-hidden="true" />
+                  </div>
+                </Field>
+                <Field label="ID proof number" required htmlFor="reg-idno" hint="Registration number, GST number or similar">
+                  <input id="reg-idno" className={styles.input} name="id_proof_number" value={formData.id_proof_number} onChange={handleChange} autoComplete="off" required />
+                </Field>
+              </div>
+
+              <div className={styles.divider} />
+              <h3 className={styles.subTitle}>Address <span>Optional</span></h3>
+              <div className={styles.grid3}>
+                <Field label="Street address" htmlFor="reg-address" className={styles.full}>
+                  <input id="reg-address" className={styles.input} name="address" value={formData.address} onChange={handleChange} autoComplete="street-address" />
+                </Field>
+                <Field label="City" htmlFor="reg-city">
+                  <input id="reg-city" className={styles.input} name="city" value={formData.city} onChange={handleChange} autoComplete="address-level2" />
+                </Field>
+                <Field label={isIndia ? "State" : "State / province"} htmlFor="reg-state">
+                  <input id="reg-state" className={styles.input} name="state" value={formData.state} onChange={handleChange} autoComplete="address-level1" />
+                </Field>
+                {isIndia ? (
+                  <Field label="PIN code" htmlFor="reg-pin">
+                    <input id="reg-pin" className={styles.input} name="pincode" value={formData.pincode} onChange={handleChange} inputMode="numeric" autoComplete="postal-code" pattern="[0-9]{6}" maxLength={6} />
+                  </Field>
+                ) : (
+                  <Field label="Postal / ZIP code" htmlFor="reg-pin">
+                    <input id="reg-pin" className={styles.input} name="pincode" value={formData.pincode} onChange={handleChange} autoComplete="postal-code" pattern="[A-Za-z0-9][A-Za-z0-9 \-]{1,9}" maxLength={10} title="Letters, numbers, spaces or hyphens (up to 10 characters)" />
+                  </Field>
+                )}
+              </div>
+            </Section>
+
+            <Section id="step-doc" step={4} title="Identity document" description="Upload the certificate for the ID proof number you entered. PDF, PNG or JPG, up to 5 MB.">
+              {certificate ? (
+                <div className={styles.fileRow}>
+                  <FileText className={styles.fileIcon} size={22} aria-hidden="true" />
+                  <div className={styles.fileMeta}>
+                    <strong title={certificate.name}>{certificate.name}</strong>
+                    <span>{formatFileSize(certificate.size)}</span>
+                  </div>
+                  <button type="button" className={styles.subtleButton} onClick={() => fileInputRef.current?.click()}>Replace</button>
+                  <button type="button" className={styles.iconButton} onClick={removeCertificate} aria-label="Remove file">
+                    <X size={16} />
+                  </button>
+                </div>
               ) : (
-                <Field label="Postal / ZIP Code" icon={Hash}>
-                  <input name="pincode" value={formData.pincode} placeholder="Postal or ZIP code" onChange={handleChange} pattern="[A-Za-z0-9][A-Za-z0-9 \-]{1,9}" maxLength={10} title="Letters, numbers, spaces or hyphens (up to 10 characters)" />
-                </Field>
+                <button
+                  className={`${styles.dropzone} ${dragActive ? styles.dropzoneActive : ""}`}
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  onDragOver={(event) => { event.preventDefault(); setDragActive(true); }}
+                  onDragLeave={() => setDragActive(false)}
+                  onDrop={handleDrop}
+                >
+                  <Upload size={20} aria-hidden="true" />
+                  <span><strong>Browse files</strong> or drop a file here</span>
+                </button>
               )}
-            </div>
+              <input ref={fileInputRef} className={styles.hiddenFile} type="file" name="identity_certificate" accept=".pdf,.jpg,.jpeg,.png" onChange={handleChange} tabIndex={-1} aria-hidden="true" />
+            </Section>
 
-            <div className={styles.twoColumns}>
-              <Field label="Organization Type" required icon={UsersRound}>
-                <select name="id_proof_type" value={formData.id_proof_type} onChange={handleChange} required>
-                  <option value="">Select Organization Type</option>
-                  <option>Educational Institute</option>
-                  <option>MSME</option>
-                  <option>E&amp;P Organization</option>
-                  <option>Service Provider</option>
-                  <option>Investor</option>
-                  <option>Others</option>
-                </select>
-                <ChevronDown className={styles.selectArrow} size={16} aria-hidden="true" />
-              </Field>
-              <Field label="ID Proof Number" required icon={FileUp}>
-                <input name="id_proof_number" value={formData.id_proof_number} placeholder="Enter ID proof number (e.g., Registration No., GST No.)" onChange={handleChange} required />
-              </Field>
-            </div>
-
-            <div className={styles.uploadField}>
-              <label className={styles.label}>Identity Certificate<span aria-hidden="true">*</span></label>
-              <button className={styles.uploadBox} type="button" onClick={() => fileInputRef.current?.click()}>
-                <span className={styles.chooseFile}><Upload size={16} />Choose File</span>
-                <span className={styles.fileName}>{formData.identity_certificate?.name || "No file chosen"}</span>
-                <span className={styles.fileHint}>PDF, PNG, JPG (Max. 5MB)</span>
+            <div className={styles.actionBar}>
+              <p>
+                By selecting Submit, you agree to the <Link to="/termsConditions">Terms &amp; Conditions</Link> and{" "}
+                <Link to="/privacyPolicy">Privacy Policy</Link>.
+              </p>
+              <button className={`${styles.primaryButton} ${styles.submitButton}`} type="submit" disabled={loading || success || !emailVerified}>
+                {loading && <span className={styles.spinner} />}
+                {loading ? "Submitting..." : emailVerified ? "Submit" : "Verify email to continue"}
               </button>
-              <input ref={fileInputRef} className={styles.hiddenFile} type="file" name="identity_certificate" accept=".pdf,.jpg,.jpeg,.png" onChange={handleChange} required />
             </div>
-          </section>
+          </form>
 
-          <button className={styles.submitButton} type="submit" disabled={loading || success || !emailVerified}>
-            {loading ? <span className={styles.spinner} /> : <Check size={17} />}
-            {loading ? "Registering..." : emailVerified ? "Register" : "Verify Email to Continue"}
-          </button>
-        </form>
-
-        <p className={styles.loginText}>Already have an account? <Link to="/login">Login here</Link></p>
+          <footer className={styles.pageFooter}>
+            © {new Date().getFullYear()} National Data Repository, Government of India
+          </footer>
+        </main>
       </div>
-    </main>
+    </div>
   );
 }
 

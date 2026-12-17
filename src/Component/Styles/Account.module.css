@@ -262,6 +262,24 @@
   max-width: 520px;
 }
 
+/* Space between the last field and the submit button */
+.passwordForm .btnPrimary {
+  margin-top: 1.5rem;
+  min-width: 180px;
+  height: 44px;
+}
+
+.btnPrimary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.formHint {
+  margin: 0.4rem 0 0;
+  font-size: 0.8em;
+  color: #64748b;
+}
+
 .formTitle {
   font-size: 1.1em;
   font-weight: 700;

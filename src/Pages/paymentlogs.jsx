@@ -1,305 +1,219 @@
-import { useEffect, useState, useCallback } from "react";
-import {
-    CreditCard, AlertCircle, RefreshCw,
-    TrendingDown, CheckCircle2, XCircle,
-    Clock, Search, X, BarChart3, IndianRupee
-} from "lucide-react";
-import AdminNavbar from "/src/Component/AdminNavbar";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { CheckCircle2, Clock, Download, IndianRupee, RefreshCw, RotateCcw, X, XCircle } from "lucide-react";
 import api from "../api/axiosClient";
+import { AdminLayout, PageHeader, Pagination, SearchBox, Stat, StatusBadge } from "../Component/admin/AdminUI";
+import s from "../Component/Styles/AdminUI.module.css";
+import { downloadCSV, formatDateTime, formatINR, formatNum } from "../Component/admin/adminFormat";
 
 const REFRESH_INTERVAL_MS = 30_000;
+const PER_PAGE = 20;
+// Payment records use INITIATED for an attempt that has not finished; it is shown as "Pending".
+const STATUS_TABS = [
+  { key: "ALL", label: "All" },
+  { key: "SUCCESS", label: "Successful" },
+  { key: "FAILED", label: "Failed" },
+  { key: "INITIATED", label: "Pending" },
+];
 
 export default function PaymentLogs() {
-    const [payments, setPayments]     = useState([]);
-    const [stats, setStats]           = useState({ total: 0, success: 0, failed: 0, pending: 0, totalRevenue: 0, failedAmount: 0 });
-    const [loading, setLoading]       = useState(true);
-    const [refreshing, setRefreshing] = useState(false);
-    const [error, setError]           = useState(null);
-    const [statusFilter, setStatusFilter] = useState("ALL");
-    const [search, setSearch]         = useState("");
-    const [dateFrom, setDateFrom]     = useState("");
-    const [dateTo, setDateTo]         = useState("");
-    const [lastUpdated, setLastUpdated] = useState(null);
+  const [payments, setPayments] = useState([]);
+  const [stats, setStats] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState(null);
+  const [notice, setNotice] = useState(null);
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [search, setSearch] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const [retrying, setRetrying] = useState(null);
+  const [page, setPage] = useState(1);
 
-    const fetchPayments = useCallback(async (silent = false) => {
-        try {
-            if (!silent) setLoading(true); else setRefreshing(true);
-            setError(null);
-            const params = new URLSearchParams();
-            if (statusFilter !== "ALL") params.append("status", statusFilter);
-            if (dateFrom) params.append("from", dateFrom);
-            if (dateTo)   params.append("to", dateTo);
-            params.append("limit", "100");
+  const fetchPayments = useCallback(async (silent = false) => {
+    try {
+      if (!silent) setLoading(true); else setRefreshing(true);
+      setError(null);
+      const params = new URLSearchParams({ limit: "100" });
+      if (statusFilter !== "ALL") params.append("status", statusFilter);
+      if (dateFrom) params.append("from", dateFrom);
+      if (dateTo) params.append("to", dateTo);
 
-            const [payRes, statsRes] = await Promise.allSettled([
-                api.get(`/admin/dashboard/payments?${params}`),
-                api.get("/admin/dashboard/payment-stats"),
-            ]);
-            if (payRes.status === "fulfilled" && payRes.value.data.success)
-                setPayments(payRes.value.data.payments || []);
-            if (statsRes.status === "fulfilled" && statsRes.value.data.success)
-                setStats(statsRes.value.data.stats || {});
-            setLastUpdated(new Date());
-        } catch (err) {
-            setError(err.response?.data?.message || "Failed to load payment logs");
-        } finally { setLoading(false); setRefreshing(false); }
-    }, [statusFilter, dateFrom, dateTo]);
+      const [payRes, statsRes] = await Promise.all([
+        api.get(`/admin/dashboard/payments?${params}`),
+        api.get("/admin/dashboard/payment-stats"),
+      ]);
+      setPayments(payRes.data.payments || []);
+      setStats(statsRes.data.stats || {});
+      setLastUpdated(new Date());
+    } catch (err) {
+      const msg = err.response?.data?.message || "Failed to load payments";
+      if (silent) setNotice({ type: "error", text: msg }); else setError(msg);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [statusFilter, dateFrom, dateTo]);
 
-    useEffect(() => {
-        fetchPayments();
-        const interval = setInterval(() => fetchPayments(true), REFRESH_INTERVAL_MS);
-        return () => clearInterval(interval);
-    }, [fetchPayments]);
+  // Only the first load replaces the page with a spinner; filter changes refresh in place.
+  const loadedOnce = useRef(false);
+  useEffect(() => {
+    fetchPayments(loadedOnce.current);
+    loadedOnce.current = true;
+    const interval = setInterval(() => fetchPayments(true), REFRESH_INTERVAL_MS);
+    return () => clearInterval(interval);
+  }, [fetchPayments]);
 
-    const clearFilters = () => { setStatusFilter("ALL"); setDateFrom(""); setDateTo(""); setSearch(""); };
+  useEffect(() => { setPage(1); }, [statusFilter, dateFrom, dateTo, search]);
 
-    const filtered = payments.filter((p) => {
-        if (!search) return true;
-        const q = search.toLowerCase();
-        return p.order_id?.toLowerCase().includes(q) || p.booking_id?.toLowerCase().includes(q) ||
-            p.userName?.toLowerCase().includes(q) || p.userEmail?.toLowerCase().includes(q);
-    });
+  useEffect(() => {
+    if (!notice) return undefined;
+    const t = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(t);
+  }, [notice]);
 
-    const inr = (v) => `₹${Number(v || 0).toLocaleString("en-IN")}`;
+  const retryPayment = async (orderId) => {
+    try {
+      setRetrying(orderId);
+      const res = await api.post(`/admin/dashboard/payments/${orderId}/retry`);
+      setNotice({ type: "success", text: res.data.message || "Payment reopened" });
+      fetchPayments(true);
+    } catch (err) {
+      setNotice({ type: "error", text: err.response?.data?.message || "Could not reopen the payment" });
+    } finally {
+      setRetrying(null);
+    }
+  };
 
-    if (loading) return (
-        <div style={{ display: "flex", minHeight: "100vh", backgroundColor: "#f1f5f9" }}>
-            <AdminNavbar />
-            <div style={s.centerFlex}>
-                <div style={s.spinner} />
-                <p style={s.loadingText}>Loading payment logs…</p>
-            </div>
-        </div>
+  const clearFilters = () => { setStatusFilter("ALL"); setDateFrom(""); setDateTo(""); setSearch(""); };
+  const anyFilter = statusFilter !== "ALL" || dateFrom || dateTo || search;
+
+  const q = search.toLowerCase();
+  const filtered = payments.filter(
+    (p) =>
+      !q ||
+      p.order_id?.toLowerCase().includes(q) ||
+      p.booking_id?.toLowerCase().includes(q) ||
+      p.userName?.toLowerCase().includes(q) ||
+      p.userEmail?.toLowerCase().includes(q)
+  );
+  const pageRows = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+
+  const exportRows = () =>
+    downloadCSV(
+      filtered.map((p) => ({
+        "Order ID": p.order_id, "Booking ID": p.booking_id || "", User: p.userName, Email: p.userEmail,
+        "Amount (₹)": Number(p.amount || 0), Status: p.status === "INITIATED" ? "PENDING" : p.status,
+        "Failed attempts": p.fail_count || 0, Date: formatDateTime(p.created_at),
+      })),
+      `payments_${new Date().toISOString().slice(0, 10)}.csv`
     );
 
-    if (error) return (
-        <div style={{ display: "flex", minHeight: "100vh", backgroundColor: "#f1f5f9" }}>
-            <AdminNavbar />
-            <div style={s.centerFlex}>
-                <AlertCircle size={48} color="#ef4444" />
-                <h2 style={{ fontSize: 20, fontWeight: 700, color: "#0f172a", margin: 0 }}>Failed to Load</h2>
-                <p style={{ color: "#64748b", margin: 0 }}>{error}</p>
-                <button onClick={() => fetchPayments()} style={s.retryBtn}>Retry</button>
-            </div>
+  const refreshAction = (
+    <>
+      {lastUpdated && <span className={s.updated}>Updated {lastUpdated.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false })}</span>}
+      <button className={s.iconBtn} onClick={() => fetchPayments(true)} disabled={refreshing} aria-label="Refresh" title="Refresh">
+        <RefreshCw size={18} className={refreshing ? s.spinning : undefined} />
+      </button>
+    </>
+  );
+
+  return (
+    <AdminLayout title="Payments" actions={refreshAction} loading={loading} loadingText="Loading payments…" error={error} onRetry={() => fetchPayments()}>
+      <PageHeader title="Payments" subtitle="Every payment attempt made through CCAvenue.">
+        <button className={s.btn} onClick={exportRows} disabled={!filtered.length}><Download size={16} /> Export CSV</button>
+      </PageHeader>
+
+      {notice && (
+        <div className={`${s.toast} ${notice.type === "success" ? s.toastSuccess : s.toastError}`} role={notice.type === "success" ? "status" : "alert"}>
+          {notice.type === "success" ? <CheckCircle2 size={20} /> : <XCircle size={20} />}
+          <span>{notice.text}</span>
+          <button className={s.clearBtn} onClick={() => setNotice(null)} aria-label="Dismiss"><X size={14} /></button>
         </div>
-    );
+      )}
 
-    return (
-        <div style={{ display: "flex", minHeight: "100vh", backgroundColor: "#f1f5f9" }}>
-            <AdminNavbar />
+      <div className={s.statGrid}>
+        <Stat icon={IndianRupee} label="Revenue collected" value={formatINR(stats.totalRevenue)} foot={`${formatNum(stats.success)} successful payments`} />
+        <Stat icon={XCircle} label="Failed" value={formatNum(stats.failed)} foot={`${formatINR(stats.failedAmount)} not collected`} />
+        <Stat icon={Clock} label="Pending" value={formatNum(stats.pending)} foot="Started, not finished" />
+        <Stat icon={CheckCircle2} label="All attempts" value={formatNum(stats.total)} foot={stats.total ? `${Math.round(((stats.success || 0) / stats.total) * 100)}% success rate` : "No payments yet"} />
+      </div>
 
-            <div style={{ flex: 1, overflow: "auto" }}>
-
-                {/* ── HERO BANNER ─────────────────────────────────────────── */}
-                <div style={s.heroBanner}>
-                    <div style={s.heroLeft}>
-                        <div style={s.heroIconBox}>
-                            <CreditCard size={26} color="white" />
-                        </div>
-                        <div>
-                            <h1 style={s.heroTitle}>Payment Logs</h1>
-                            {lastUpdated && (
-                                <p style={s.heroSub}>Last updated: {lastUpdated.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</p>
-                            )}
-                        </div>
-                    </div>
-                    <button onClick={() => fetchPayments(true)} disabled={refreshing} style={s.heroBtn}>
-                        <RefreshCw size={15} style={{ animation: refreshing ? "spin 1s linear infinite" : "none" }} />
-                        {refreshing ? "Refreshing…" : "Refresh"}
-                    </button>
-                </div>
-
-                <div style={s.pageBody}>
-
-                    {/* ── STATS ───────────────────────────────────────────── */}
-                    <div style={s.statsGrid}>
-                        {[
-                            { label: "Total Revenue",      value: inr(stats.totalRevenue), color: "#10b981", icon: IndianRupee  },
-                            { label: "Successful",         value: stats.success  || 0,     color: "#3b82f6", icon: CheckCircle2 },
-                            { label: "Failed",             value: stats.failed   || 0,     color: "#ef4444", icon: XCircle      },
-                            { label: "Pending",            value: stats.pending  || 0,     color: "#f59e0b", icon: Clock        },
-                            { label: "Failed Amount",      value: inr(stats.failedAmount), color: "#f97316", icon: TrendingDown },
-                            { label: "Total Transactions", value: stats.total    || 0,     color: "#8b5cf6", icon: BarChart3    },
-                        ].map(({ label, value, color, icon: Icon }) => (
-                            <div key={label} style={s.statCard}>
-                                <div style={{ ...s.statIconBox, background: `${color}18` }}>
-                                    <Icon size={20} color={color} strokeWidth={2.5} />
-                                </div>
-                                <div>
-                                    <span style={{ ...s.statValue, color }}>{value}</span>
-                                    <span style={s.statLabel}>{label.toUpperCase()}</span>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-
-                    {/* ── FILTER BAR ──────────────────────────────────────── */}
-                    <div style={s.filterCard}>
-                        <div style={s.searchBox}>
-                            <Search size={15} color="#94a3b8" />
-                            <input
-                                type="text"
-                                placeholder="Search by order ID, booking, user…"
-                                value={search}
-                                onChange={e => setSearch(e.target.value)}
-                                style={s.searchInput}
-                            />
-                            {search && <button onClick={() => setSearch("")} style={s.clearBtn}><X size={13} /></button>}
-                        </div>
-
-                        <div style={s.filterRow}>
-                            {[
-                                { key: "ALL",     color: "#3b82f6" },
-                                { key: "SUCCESS", color: "#10b981" },
-                                { key: "FAILED",  color: "#ef4444" },
-                                { key: "PENDING", color: "#f59e0b" },
-                            ].map(({ key, color }) => (
-                                <button
-                                    key={key}
-                                    onClick={() => setStatusFilter(key)}
-                                    style={{
-                                        padding: "6px 14px", borderRadius: 7, fontSize: 11, fontWeight: 800,
-                                        cursor: "pointer", letterSpacing: 0.3, transition: "all 0.18s",
-                                        border: statusFilter === key ? `1.5px solid ${color}` : "1.5px solid #e2e8f0",
-                                        background: statusFilter === key ? color : "white",
-                                        color: statusFilter === key ? "white" : "#64748b",
-                                    }}
-                                >{key}</button>
-                            ))}
-                        </div>
-
-                        <div style={s.filterRow}>
-                            <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} style={s.dateInput} />
-                            <span style={{ color: "#94a3b8", fontSize: 12, fontWeight: 600 }}>to</span>
-                            <input type="date" value={dateTo}   onChange={e => setDateTo(e.target.value)}   style={s.dateInput} />
-                            {(dateFrom || dateTo || search || statusFilter !== "ALL") && (
-                                <button onClick={clearFilters} style={s.clearAllBtn}><X size={13} /> Clear all</button>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* ── RESULTS ─────────────────────────────────────────── */}
-                    <div style={{ marginBottom: 12 }}>
-                        <span style={{ fontSize: 13, color: "#64748b" }}>
-                            Showing <strong>{filtered.length}</strong> of <strong>{payments.length}</strong> transactions
-                        </span>
-                    </div>
-
-                    {/* ── TABLE ───────────────────────────────────────────── */}
-                    {filtered.length === 0 ? (
-                        <div style={s.emptyState}>
-                            <div style={s.emptyIconWrap}><CreditCard size={38} color="#94a3b8" /></div>
-                            <h3 style={s.emptyTitle}>No payment records found</h3>
-                            <p style={s.emptyText}>Try adjusting your filters or date range</p>
-                        </div>
-                    ) : (
-                        <div style={s.tableCard}>
-                            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 900 }}>
-                                <thead>
-                                    <tr style={{ background: "#f8fafc", borderBottom: "2px solid #e2e8f0" }}>
-                                        {["Order ID", "Booking ID", "User", "Amount", "Status", "Attempts", "Gateway", "Date"].map(h => (
-                                            <th key={h} style={s.th}>{h}</th>
-                                        ))}
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {filtered.map((p, idx) => (
-                                        <tr key={p.order_id || idx} style={{
-                                            borderBottom: "1px solid #f1f5f9",
-                                            background: p.status === "FAILED" ? "#fff5f5" : "white",
-                                            animation: `fadeIn 0.2s ease ${idx * 0.03}s both`,
-                                        }}>
-                                            <td style={s.td}><code style={s.code}>{p.order_id}</code></td>
-                                            <td style={s.td}><code style={{ ...s.code, background: "#eff6ff", color: "#1e40af" }}>{p.booking_id}</code></td>
-                                            <td style={s.td}>
-                                                <p style={{ margin: 0, fontWeight: 700, color: "#0f172a", fontSize: 13 }}>{p.userName || "—"}</p>
-                                                <p style={{ margin: 0, fontSize: 11, color: "#94a3b8" }}>{p.userEmail || ""}</p>
-                                            </td>
-                                            <td style={s.td}>
-                                                <span style={{ fontWeight: 800, fontSize: 14, color: "#0f172a" }}>
-                                                    ₹{Number(p.amount || 0).toLocaleString("en-IN")}
-                                                </span>
-                                            </td>
-                                            <td style={s.td}><StatusBadge status={p.status} /></td>
-                                            <td style={s.td}>
-                                                {p.fail_count > 0
-                                                    ? <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 5, background: "#fee2e2", color: "#991b1b" }}>{p.fail_count}x failed</span>
-                                                    : <span style={{ color: "#94a3b8", fontSize: 13 }}>—</span>
-                                                }
-                                            </td>
-                                            <td style={s.td}><span style={{ fontSize: 12, color: "#64748b" }}>{p.gateway || "Razorpay"}</span></td>
-                                            <td style={s.td}>
-                                                <p style={{ margin: 0, fontSize: 12, color: "#334155" }}>{new Date(p.created_at).toLocaleDateString("en-IN")}</p>
-                                                <p style={{ margin: 0, fontSize: 10, color: "#94a3b8" }}>{new Date(p.created_at).toLocaleTimeString("en-IN")}</p>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-                </div>
-            </div>
-
-            <style>{`
-                @keyframes spin    { to { transform: rotate(360deg); } }
-                @keyframes fadeIn  { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-            `}</style>
+      <section className={s.section} aria-labelledby="pay-title">
+        <div className={s.panelHeader}>
+          <h2 id="pay-title" className={s.panelTitle}>Transactions <span className={s.countPill}>{filtered.length}</span></h2>
         </div>
-    );
+        <div className={s.toolbar}>
+          <div className={s.tabs} role="tablist" aria-label="Filter by status">
+            {STATUS_TABS.map((t) => (
+              <button key={t.key} role="tab" aria-selected={statusFilter === t.key} className={`${s.tab} ${statusFilter === t.key ? s.tabActive : ""}`} onClick={() => setStatusFilter(t.key)}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <span className={s.toolbarSpacer} />
+          <label className={s.srOnly} htmlFor="p-from">From date</label>
+          <input id="p-from" type="date" className={s.field} style={{ width: 150 }} value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} />
+          <span className={s.resultCount}>to</span>
+          <label className={s.srOnly} htmlFor="p-to">To date</label>
+          <input id="p-to" type="date" className={s.field} style={{ width: 150 }} value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} />
+          <SearchBox value={search} onChange={setSearch} placeholder="Search order, booking or user" />
+          {anyFilter && <button className={s.btnSubtle} onClick={clearFilters}>Clear</button>}
+        </div>
+
+        {filtered.length === 0 ? (
+          <div className={s.emptyState}>{anyFilter ? "No payments match these filters." : "No payments yet."}</div>
+        ) : (
+          <>
+            <div className={s.tableScroll}>
+              <table className={s.table}>
+                <thead>
+                  <tr>
+                    <th>Order ID</th>
+                    <th>Booking</th>
+                    <th>User</th>
+                    <th className={s.alignRight}>Amount</th>
+                    <th>Status</th>
+                    <th>Date</th>
+                    <th><span className={s.srOnly}>Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pageRows.map((p) => (
+                    <tr key={p.order_id}>
+                      <td><span className={s.mono}>{p.order_id}</span></td>
+                      <td>
+                        {p.booking_id ? <Link className={s.linkBtn} to={`/admin/bookingdetails/${p.booking_id}`}>{p.booking_id}</Link> : "—"}
+                      </td>
+                      <td>
+                        <span className={s.cellPrimary}>{p.userName || "—"}</span>
+                        <span className={s.cellSecondary}>{p.userEmail || ""}</span>
+                      </td>
+                      <td className={`${s.num} ${s.alignRight}`}>{formatINR(p.amount)}</td>
+                      <td>
+                        <div className={s.cellStack}>
+                          <StatusBadge status={p.status} />
+                          {p.fail_count > 1 && <span className={s.cellSecondary}>{p.fail_count} failed attempts</span>}
+                        </div>
+                      </td>
+                      <td className={s.nowrap}>{formatDateTime(p.created_at)}</td>
+                      <td className={s.alignRight}>
+                        {p.status === "FAILED" && (
+                          <button className={s.btn} onClick={() => retryPayment(p.order_id)} disabled={retrying === p.order_id} title="Let the user pay again from their account">
+                            {retrying === p.order_id ? <span className={s.spinner} /> : <RotateCcw size={14} />} Allow retry
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination page={page} perPage={PER_PAGE} total={filtered.length} onChange={setPage} />
+          </>
+        )}
+      </section>
+    </AdminLayout>
+  );
 }
-
-function StatusBadge({ status }) {
-    const map = {
-        SUCCESS:  ["#dcfce7", "#166534"],
-        FAILED:   ["#fee2e2", "#991b1b"],
-        PENDING:  ["#fef3c7", "#92400e"],
-        REFUNDED: ["#dbeafe", "#1e40af"],
-    };
-    const [bg, text] = map[status] || ["#f3f4f6", "#374151"];
-    return (
-        <span style={{ padding: "4px 10px", borderRadius: 6, fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: 0.5, background: bg, color: text }}>
-            {status}
-        </span>
-    );
-}
-
-const s = {
-    centerFlex: { flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16 },
-    spinner:    { width: 44, height: 44, border: "4px solid #e2e8f0", borderTop: "4px solid #2563eb", borderRadius: "50%", animation: "spin 0.9s linear infinite" },
-    loadingText:{ color: "#64748b", fontSize: 15, fontWeight: 600 },
-    retryBtn:   { padding: "10px 26px", background: "#2563eb", color: "white", border: "none", borderRadius: 8, cursor: "pointer", fontWeight: 700, fontSize: 14 },
-
-    heroBanner: { background: "linear-gradient(135deg,#1e40af 0%,#2563eb 60%,#3b82f6 100%)", padding: "28px 36px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16 },
-    heroLeft:   { display: "flex", alignItems: "center", gap: 16 },
-    heroIconBox:{ width: 52, height: 52, borderRadius: 13, background: "rgba(255,255,255,0.15)", backdropFilter: "blur(8px)", display: "flex", alignItems: "center", justifyContent: "center" },
-    heroTitle:  { fontSize: 24, fontWeight: 800, color: "white", margin: 0 },
-    heroSub:    { fontSize: 12, color: "rgba(255,255,255,0.7)", margin: "4px 0 0", fontWeight: 500 },
-    heroBtn:    { display: "flex", alignItems: "center", gap: 6, padding: "8px 18px", background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)", borderRadius: 9, fontSize: 13, fontWeight: 700, color: "white", cursor: "pointer", backdropFilter: "blur(8px)" },
-
-    pageBody:   { padding: "24px 28px", maxWidth: 1300, margin: "0 auto" },
-
-    statsGrid:  { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 14, marginBottom: 20 },
-    statCard:   { background: "white", borderRadius: 14, border: "1.5px solid #e2e8f0", padding: "18px 20px", display: "flex", alignItems: "center", gap: 14, boxShadow: "0 1px 4px rgba(0,0,0,0.06)" },
-    statIconBox:{ width: 44, height: 44, borderRadius: 11, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 },
-    statValue:  { fontSize: 22, fontWeight: 800, display: "block", lineHeight: 1, marginBottom: 3 },
-    statLabel:  { fontSize: 10, color: "#64748b", fontWeight: 700, letterSpacing: 0.6, display: "block" },
-
-    filterCard: { background: "white", borderRadius: 14, border: "1.5px solid #e2e8f0", padding: "18px 22px", marginBottom: 16, display: "flex", flexWrap: "wrap", gap: 14, alignItems: "center", boxShadow: "0 1px 4px rgba(0,0,0,0.06)" },
-    searchBox:  { display: "flex", alignItems: "center", gap: 8, border: "1.5px solid #e2e8f0", borderRadius: 9, padding: "9px 12px", background: "#f8fafc", flex: "1 1 240px" },
-    searchInput:{ border: "none", outline: "none", background: "transparent", fontSize: 13, color: "#334155", flex: 1, fontWeight: 500 },
-    clearBtn:   { background: "none", border: "none", cursor: "pointer", color: "#94a3b8", display: "flex", alignItems: "center" },
-    filterRow:  { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" },
-    dateInput:  { padding: "7px 10px", border: "1.5px solid #e2e8f0", borderRadius: 8, fontSize: 12, color: "#334155", background: "#f8fafc", outline: "none" },
-    clearAllBtn:{ display: "flex", alignItems: "center", gap: 5, padding: "6px 13px", background: "#fef2f2", border: "1.5px solid #fecaca", borderRadius: 7, fontSize: 11, fontWeight: 700, color: "#dc2626", cursor: "pointer" },
-
-    tableCard:  { background: "white", borderRadius: 14, border: "1.5px solid #e2e8f0", overflow: "auto", boxShadow: "0 1px 4px rgba(0,0,0,0.06)" },
-    th:         { padding: "13px 16px", textAlign: "left", fontSize: 11, fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: 0.5, whiteSpace: "nowrap" },
-    td:         { padding: "13px 16px", fontSize: 13, color: "#334155" },
-    code:       { fontSize: 11, background: "#f1f5f9", padding: "2px 6px", borderRadius: 4, color: "#475569" },
-
-    emptyState:   { background: "white", borderRadius: 14, border: "1.5px solid #e2e8f0", padding: "70px 20px", textAlign: "center", boxShadow: "0 1px 4px rgba(0,0,0,0.06)" },
-    emptyIconWrap:{ width: 70, height: 70, borderRadius: "50%", background: "#f1f5f9", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" },
-    emptyTitle:   { fontSize: 17, fontWeight: 700, color: "#0f172a", margin: "0 0 8px" },
-    emptyText:    { fontSize: 13, color: "#94a3b8", margin: 0 },
-};

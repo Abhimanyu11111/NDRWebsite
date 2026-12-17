@@ -9,6 +9,8 @@ import {
   getAdminBookings,
   updateBookingStatus,
   getAdminPayments,
+  getPaymentStats,
+  releaseDatasetLock,
   retryPayment,
   getDatasetLocks,
   getPendingRegistrations,
@@ -39,10 +41,12 @@ router.patch("/bookings/:id/status", updateBookingStatus);
 
 // Payments
 router.get("/payments", getAdminPayments);
+router.get("/payment-stats", getPaymentStats);
 router.post("/payments/:order_id/retry", retryPayment);
 
 // Dataset locks
 router.get("/dataset-locks", getDatasetLocks);
+router.patch("/dataset-locks/:id/release", releaseDatasetLock);
 
 // Registration Approvals
 router.get("/registrations", getPendingRegistrations);
